@@ -315,7 +315,7 @@ class Worker:
                     segment_id=seg.id,
                     start=seg.start,
                     end=seg.end,
-                    budget=self.pipeline._slot(seg),
+                    budget=self.pipeline.slot(seg),
                     source_text=seg.text,
                     words=[w.model_dump() for w in seg.words],
                     prosody=seg.prosody.model_dump(),

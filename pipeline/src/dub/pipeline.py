@@ -248,7 +248,7 @@ class Pipeline:
 
     # --- dubbing -----------------------------------------------------------------
 
-    def _slot(self, s: Segment) -> float:
+    def slot(self, s: Segment) -> float:
         """Seconds a dub may take: the sentence plus part of the pause after it."""
         return s.duration + max(0.0, s.prosody.pause_after - 0.1) * self.settings.gap_use
 
@@ -263,7 +263,7 @@ class Pipeline:
         analysis, profile = self._load_analysis(job_dir), self.load_profile(profile_dir)
         segments = analysis.segments
         on_progress(Progress(stage="translate", fraction=0.02, message="Translating"))
-        budgets = {s.id: self._slot(s) for s in segments}
+        budgets = {s.id: self.slot(s) for s in segments}
         texts = self._engine("translation").translate(segments, lang, budgets)
         missing = [s.id for s in segments if s.id not in texts]
         if missing:
@@ -385,7 +385,7 @@ class Pipeline:
             limit = self.settings.max_pitch_shift
             if abs(gap) > 1.0:
                 clip = au.shift_pitch(clip, float(np.clip(gap, -limit, limit)))
-        ratio = len(clip) / RATE / self._slot(s)
+        ratio = len(clip) / RATE / self.slot(s)
         if ratio > 1.0:
             clip = au.stretch(clip, min(ratio, self.settings.max_stretch))
         clip = au.match_eq(clip, source, self.settings.eq_amount)

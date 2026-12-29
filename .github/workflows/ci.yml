@@ -22,6 +22,8 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest -m "not models"
+      - name: Quality gate on committed measurements
+        run: uv run python -m dub_eval.gate eval/results/latest.json eval/baselines/pipeline.json
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 12
