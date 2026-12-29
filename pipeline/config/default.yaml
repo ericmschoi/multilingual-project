@@ -15,5 +15,9 @@ tts:
   args: {model: mlx-community/VoxCPM2-8bit, steps: 10, cfg: 2.0}
 judge:
   use: dub.engines.judge:Judge
+# Lowered similarity and naturalness in tests (docs/decisions/0003), so voice_conversion is off.
+vc:
+  use: dub.engines.vc:OpenVoiceVC
 settings:
   candidates: 3
+  voice_conversion: false
