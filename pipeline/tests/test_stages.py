@@ -3,6 +3,7 @@ import pytest
 from dub import audio as au
 from dub.analysis import analyze_voice, find_nonverbal, mark_emphasis, snap, split_sentences
 from dub.engines.translate import (
+    LocalLLM,
     keeps_currency,
     max_units,
     parse,
@@ -63,6 +64,8 @@ def test_missed_speech_is_not_kept_as_a_laugh():
     x = (x + np.random.default_rng(0).normal(scale=1e-4, size=len(x))).astype(np.float32)
     segments = [Segment(id=i, start=a, end=a + 2, text="네") for i, a in enumerate((0, 6))]
     assert [n.kind for n in find_nonverbal(x, segments, [(0, 2), (6, 8)])] == ["laugh"]
+    assert find_nonverbal(x, segments, [(0, 2), (3, 5), (6, 8)]) == []
+    x[int(3.4 * SR) : int(4.6 * SR)] = 0  # two short bursts inside one passage of speech
     assert find_nonverbal(x, segments, [(0, 2), (3, 5), (6, 8)]) == []
 
 
@@ -133,8 +136,20 @@ def test_wrong_language_is_rejected():
     assert right_language("Merci !", Lang.FR)
     assert right_language("Merci beaucoup mon ami.", Lang.FR)
     assert right_language("Venez nous voir demain matin.", Lang.FR)
+    for line in ("Minji a gagné.", "Paul a raison.", "Allons manger quelque chose."):
+        assert right_language(line, Lang.FR)
+    assert right_language("Faites attention aux marches.", Lang.FR)
+    assert right_language("His son left.", Lang.EN) and right_language("Pour water.", Lang.EN)
     assert right_language("OK!", Lang.JA) and right_language("OK!", Lang.ZH)
     assert not right_language("I went to a cafe.", Lang.JA)
+
+
+def test_a_doubtful_line_is_used_when_nothing_better_comes():
+    replies = iter(['[{"id": 0, "text": "It cost ten yen."}]', "no", "no"])
+    model = LocalLLM()
+    model._ask = lambda *_: next(replies)
+    found = model.translate([Segment(id=0, start=0, end=2, text="10원이다.")], Lang.EN, {0: 2.0})
+    assert found[0].text == "It cost ten yen."
 
 
 def test_reply_with_odd_ids():
@@ -151,6 +166,9 @@ def test_won_does_not_become_another_currency():
     assert not keeps_currency(korean, "十四億円を稼いだ。", Lang.JA)
     assert not keeps_currency(korean, "获利约十四亿元。", Lang.ZH)
     assert not keeps_currency(korean, "Environ 1,4 milliard d'euros.", Lang.FR)
+    both = "만 원을 달러로 바꿨다."
+    assert keeps_currency(both, "I changed ten thousand won into dollars.", Lang.EN)
+    assert keeps_currency(korean, "元旦那天获利约十四亿韩元。", Lang.ZH)
     assert keeps_currency("병원 원장이 100 달러를 냈다.", "He paid 100 dollars.", Lang.EN)
 
 

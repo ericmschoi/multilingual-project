@@ -142,8 +142,9 @@ def find_nonverbal(
                 if voiced < 0.3 and peak < speech - 8 and t1 - t0 <= 1.2:
                     found.append(NonVerbal(kind="breath", start=round(t0, 3), end=round(t1, 3)))
                 elif voiced >= 0.3 and t1 - t0 >= 0.3 and peak > speech - 25:
-                    spoken = sum(max(0.0, min(t1, d) - max(t0, c)) for c, d in spans)
-                    if t1 - t0 > 0.8 and spoken > 0.5 * (t1 - t0):
+                    # The part of this gap that the voice detector calls speech.
+                    talk = [(max(a, c), min(b, d)) for c, d in spans if d > t0 and c < t1]
+                    if any(d - c > 0.8 for c, d in talk):
                         continue  # likely Korean speech that the transcriber missed
                     found.append(NonVerbal(kind="laugh", start=round(t0, 3), end=round(t1, 3)))
     return sorted(found, key=lambda n: n.start)

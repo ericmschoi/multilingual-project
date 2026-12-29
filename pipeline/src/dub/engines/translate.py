@@ -50,15 +50,17 @@ never convert it to another currency.
 Reply with a JSON array only: [{{"id": 0, "meaning": "...", "{key}": "...", \
 "register": "...", "emphasis": []}}]"""
 
+# Words that are common in one language and absent from the other. Shared ones, such as "a", "son"
+# and "pour", say nothing about the language of a line.
 COMMON = {
     Lang.EN: set(
-        "the a an and is are was were to of in it i you that this we he she they for with my have "
-        "so but not what hey something yes".split()
+        "the and is are was were to of it i you that this we he she they him her his them for with "
+        "my your have had did do does so not what when there here hey something yes today "
+        "yesterday tomorrow really very will can".split()
     ),
     Lang.FR: set(
         "le la les l un une des et est sont je j tu nous vous il elle ils elles ce ça de d du que "
-        "qu qui pour mon ma mes ton ta tes son sa ses avec dans sur ne pas mais très bien merci "
-        "oui non bonjour ici".split()
+        "qu qui mon mes tes ses avec dans sur ne pas mais très bien merci oui bonjour ici".split()
     ),
 }
 
@@ -82,10 +84,12 @@ def keeps_currency(korean: str, text: str, lang: Lang) -> bool:
     """False if an amount in won became another currency, which changes the amount."""
     if not re.search(r"[\d십백천만억조](여|\s)*원(?![가-힣]*(명|생))", korean):
         return True
+    if re.search(r"달러|유로|위안|엔화|\d\s*엔", korean):
+        return True  # another currency is mentioned too
     other = {
         Lang.EN: r"\b(yen|yuan|dollars?|euros?)\b",
-        Lang.JA: r"円|ドル|ユーロ|人民元",
-        Lang.ZH: r"(?<!韩)元|日元|美元|欧元|人民币",
+        Lang.JA: r"[\d一二三四五六七八九十百千万億兆]\s*円(?!滑)|ドル|ユーロ|人民元",
+        Lang.ZH: r"[\d一二三四五六七八九十百千万亿两几多]\s*元(?!旦)|日元|美元|欧元|人民币",
         Lang.FR: r"\b(yens?|yuans?|dollars?|euros?)\b",
     }[lang]
     return not re.search(other, text, re.IGNORECASE)
@@ -104,10 +108,7 @@ def right_language(text: str, lang: Lang) -> bool:
         return False
     words = re.findall(r"[^\W\d_]+", text.lower())
     own, other = COMMON[lang], COMMON[Lang.EN if lang == Lang.FR else Lang.FR]
-    hits, misses = sum(w in own for w in words), sum(w in other for w in words)
-    if lang == Lang.FR and len(words) >= 4 and hits == 0:
-        return bool(re.search(r"[àâçéèêëîïôùûœ]", text.lower()))
-    return hits >= misses
+    return sum(w in own for w in words) >= sum(w in other for w in words)
 
 
 def spoken_seconds(text: str, lang: Lang) -> float:
@@ -184,6 +185,7 @@ class LocalLLM:
     ) -> dict[int, Translation]:
         system = system_prompt(lang)
         done: dict[int, Translation] = {}
+        doubtful: dict[int, Translation] = {}
         for attempt in range(3):
             todo = [s for s in segments if s.id not in done]
             size = self.batch if attempt == 0 else 1
@@ -206,10 +208,10 @@ class LocalLLM:
                 )
                 korean = {s.id: s.text for s in part}
                 for key, row in parse(self._ask(system, user, attempt), set(korean), lang).items():
-                    # A wrong currency on the last attempt is better than no translation.
-                    if attempt == 2 or keeps_currency(korean[key], row["text"], lang):
-                        done[key] = _translation(row, lang, budgets[key])
-        return done
+                    good = keeps_currency(korean[key], row["text"], lang)
+                    (done if good else doubtful)[key] = _translation(row, lang, budgets[key])
+        # A wrong currency can be edited. A missing line would fail the whole language.
+        return doubtful | done
 
     def shorten(self, segment: Segment, current: Translation, lang: Lang) -> Translation:
         limit = max(2, int(max_units(segment.duration, lang) * 0.8))
