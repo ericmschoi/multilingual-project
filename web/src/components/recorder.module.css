@@ -1,0 +1,87 @@
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s3);
+  align-items: center;
+}
+
+.live {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--s2) var(--s4);
+  align-items: center;
+  padding: var(--s3) var(--s4);
+  border-radius: var(--radius);
+  background: var(--well);
+}
+
+.meter {
+  width: 100%;
+  height: 3rem;
+}
+
+.meter path {
+  fill: var(--ink);
+}
+
+.meter line {
+  stroke: var(--edge);
+  stroke-dasharray: 2 4;
+  vector-effect: non-scaling-stroke;
+}
+
+.time {
+  font-size: var(--text-l);
+  font-weight: 600;
+}
+
+.level {
+  grid-column: 1 / -1;
+}
+
+.level[data-level="good"] {
+  color: var(--ink-soft);
+}
+
+.level[data-level="quiet"],
+.level[data-level="loud"] {
+  color: var(--amber);
+  font-weight: 600;
+}
+
+.dot {
+  color: var(--red);
+}
+
+.file {
+  position: relative;
+  overflow: hidden;
+}
+
+.file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 0;
+}
+
+.file input::file-selector-button {
+  cursor: pointer;
+}
+
+.file:focus-within {
+  outline: 3px solid var(--jade);
+  outline-offset: 2px;
+}
+
+.take {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  justify-content: space-between;
+}
+
+.takeName {
+  overflow-wrap: anywhere;
+}

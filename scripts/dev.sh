@@ -18,7 +18,7 @@ done
 uv sync -q --all-packages --all-extras
 [ -d web/node_modules ] || npm --prefix web ci
 if [ ! -f data/demo/ready ]; then
-  echo "First run: downloading about 14 GB of models and preparing demo voices."
+  echo "First run: downloading about 13 GB of models and preparing demo voices."
   uv run --no-sync python scripts/setup_demo.py
   touch data/demo/ready
 fi

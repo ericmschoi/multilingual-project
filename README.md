@@ -14,9 +14,29 @@ It is a local prototype. Each sentence is synthesized with its own source audio 
 | `eval/` | Quality metrics, benchmark runner, regression baselines |
 | `api/` | FastAPI service, SQLite database, background job queue |
 | `web/` | Next.js interface |
-| `workers/` | GPU worker container (not used by the local prototype) |
+| `workers/` | Notes for a future GPU worker; not implemented |
 | `docs/` | Progress log, decisions, recording guide, reports |
 | `samples/` | Manifest for public test speech; audio is downloaded, not committed |
+
+## Run it
+
+Requirements: a Mac with Apple silicon, 16 GB of memory and about 25 GB of free disk space, plus `brew install uv node ffmpeg`.
+
+```bash
+make dev
+```
+
+Open http://127.0.0.1:3000. The first run installs the packages, downloads about 13 GB of models and prepares two demo voices with sample videos in `data/demo/`. Everything runs on your computer. The models come from Hugging Face and GitHub.
+
+From the command line:
+
+```bash
+uv run dub run input.mp4 --langs en,ja,zh,fr
+```
+
+This uses the recordings in `data/eric/` as the voice if there are any, and otherwise the voice in the file. Results are written to `data/jobs/`.
+
+To try the interface without models, run `make api-fake` and `make web` in two terminals. See [web/README.md](web/README.md) for the web commands and tests. `make golden` measures quality again after a pipeline change.
 
 ## API
 

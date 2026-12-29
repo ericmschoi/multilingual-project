@@ -1,0 +1,70 @@
+.back {
+  display: inline-block;
+  padding: var(--s1) 0;
+  font-size: var(--text-s);
+}
+
+.title {
+  overflow-wrap: anywhere;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0 var(--s6);
+  margin: var(--s4) 0 var(--s5);
+  border-bottom: 1px solid var(--line);
+}
+
+.tabs ul {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.tabs a {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: var(--touch);
+  padding: 0 var(--s3);
+  color: var(--ink-soft);
+  text-decoration: none;
+  white-space: nowrap;
+  border-bottom: 3px solid transparent;
+}
+
+.tabs a:focus-visible {
+  outline-offset: -3px;
+}
+
+.tabs a:hover {
+  color: var(--ink);
+}
+
+.tabs a[aria-current="page"] {
+  color: var(--ink);
+  font-weight: 600;
+  border-bottom-color: var(--jade);
+}
+
+.jobs {
+  display: grid;
+  gap: var(--s3);
+  margin-bottom: var(--s5);
+}
+
+.job {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--s1) var(--s4);
+  align-items: center;
+  padding: var(--s3) var(--s4);
+  border-radius: var(--radius);
+  background: var(--well);
+}
+
+.job > :last-child {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+}
