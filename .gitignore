@@ -11,6 +11,17 @@ data/
 *.m4a
 *.flac
 *.webm
+*.aac
+*.ogg
+*.opus
+*.aif
+*.aiff
+*.caf
+*.wma
+*.3gp
+*.m4v
+*.mkv
+*.avi
 # python
 .venv/
 .venvs/

@@ -7,11 +7,19 @@ import warnings
 import numpy as np
 import pyloudnorm
 import pyworld
+from scipy.ndimage import uniform_filter1d
 from scipy.signal import resample_poly, welch
 
 F0_RATE = 16000
 FRAME_S = 0.01
 EPS = 1e-10
+MIN_S = 0.05  # shorter clips carry no measurable pitch or loudness
+
+
+def check_audio(audio: np.ndarray) -> None:
+    """Reject input that would give wrong numbers instead of failing."""
+    if audio.ndim != 1 or not np.issubdtype(audio.dtype, np.floating):
+        raise ValueError(f"expected mono float audio, got {audio.dtype} with shape {audio.shape}")
 
 
 def resample(audio: np.ndarray, sr: int, target: int) -> np.ndarray:
@@ -24,7 +32,7 @@ def resample(audio: np.ndarray, sr: int, target: int) -> np.ndarray:
 def f0_track(audio: np.ndarray, sr: int, lo: float = 60.0, hi: float = 500.0) -> np.ndarray:
     """F0 in Hz every 10 ms; 0 where unvoiced."""
     x = resample(audio, sr, F0_RATE).astype(np.float64)
-    if len(x) < F0_RATE // 20 or np.max(np.abs(x)) < 1e-4:
+    if len(x) < MIN_S * F0_RATE or np.max(np.abs(x)) < 1e-4:
         return np.zeros(max(1, int(len(x) / F0_RATE / FRAME_S)))
     f0, t = pyworld.harvest(x, F0_RATE, f0_floor=lo, f0_ceil=hi, frame_period=FRAME_S * 1000)
     f0 = pyworld.stonemask(x, f0, t, F0_RATE)
@@ -37,16 +45,17 @@ def f0_track(audio: np.ndarray, sr: int, lo: float = 60.0, hi: float = 500.0) ->
 
 def rms_db(audio: np.ndarray, sr: int) -> np.ndarray:
     """Level in dBFS every 10 ms over a 30 ms window."""
-    hop, win = int(sr * FRAME_S), int(sr * 0.03)
     if len(audio) == 0:
         return np.full(1, -100.0)
-    power = np.convolve(audio.astype(np.float64) ** 2, np.ones(win) / win, mode="same")[::hop]
+    # Mirrored edges avoid a false dip at both ends; exact frame times avoid drift at 22.05 kHz.
+    frames = np.arange(0, len(audio) * 100, sr) // 100
+    power = uniform_filter1d(audio.astype(np.float64) ** 2, int(sr * 0.03), mode="reflect")[frames]
     return 10 * np.log10(np.maximum(power, EPS))
 
 
 def lufs(audio: np.ndarray, sr: int) -> float | None:
-    """Integrated loudness. Clips under 400 ms are padded; silence returns None."""
-    if len(audio) == 0:
+    """Integrated loudness. Clips under 400 ms are repeated; silence or under 50 ms is None."""
+    if len(audio) < MIN_S * sr:
         return None
     need = int(0.4 * sr) + 1
     if len(audio) < need:
@@ -73,6 +82,7 @@ def ltas(audio: np.ndarray, sr: int) -> np.ndarray | None:
     x = x[: len(mask)][mask]
     if len(x) < 4096:
         return None
+    x = x / np.sqrt(np.mean(x.astype(np.float64) ** 2))  # keeps EPS relative to the clip level
     freq, power = welch(x, 16000, nperseg=2048)
     bands = [
         power[(freq >= a) & (freq < b)].mean() if ((freq >= a) & (freq < b)).any() else np.nan
