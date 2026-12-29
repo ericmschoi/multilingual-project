@@ -58,6 +58,12 @@ def test_error_rate_uses_characters_for_cjk():
     assert m.error_rate("...", "x", "en") is None
 
 
+def test_error_rate_ignores_number_spelling():
+    assert m.error_rate("fifty-five cases", "55 cases", "en") == 0
+    assert m.error_rate("cinquante-cinq affaires", "55 affaires", "fr") == 0
+    assert m.error_rate("第二段階", "第2段階", "ja") == 0
+
+
 def test_unintelligible_candidate_loses():
     base = dict(speaker_similarity=0.7, mos=4.0, f0_correlation=0.5, pitch_range_ratio=1.0)
     clear = m.candidate_score(SegmentMetrics(**base, error_rate=0.0))

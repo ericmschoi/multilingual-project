@@ -1,0 +1,19 @@
+# Each engine is "module:Class". Change the class or its arguments to swap a model.
+asr:
+  use: dub.engines.speech:WhisperMLX
+  args: {model: mlx-community/whisper-large-v3-turbo}
+separation:
+  use: dub.engines.speech:Demucs
+  args: {model: htdemucs}
+vad:
+  use: dub.engines.speech:SileroVAD
+translation:
+  use: dub.engines.translate:LocalLLM
+  args: {model: mlx-community/Qwen3.5-9B-MLX-4bit}
+tts:
+  use: dub.engines.tts:VoxCPM2
+  args: {model: mlx-community/VoxCPM2-8bit, steps: 10, cfg: 2.0}
+judge:
+  use: dub.engines.judge:Judge
+settings:
+  candidates: 3

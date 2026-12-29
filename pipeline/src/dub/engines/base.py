@@ -29,6 +29,12 @@ class SeparationEngine(Engine, Protocol):
 
 
 @runtime_checkable
+class VADEngine(Engine, Protocol):
+    def spans(self, audio: np.ndarray, sr: int) -> list[tuple[float, float]]:
+        """Speech regions in seconds."""
+
+
+@runtime_checkable
 class TranslationEngine(Engine, Protocol):
     def translate(
         self, segments: list[Segment], lang: Lang, budgets: dict[int, float]

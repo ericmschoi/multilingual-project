@@ -62,8 +62,18 @@ def pause_match(source: list[float], result: list[float], tolerance: float = 0.1
     return 2 * hits / (len(source) + len(result))
 
 
+def _spell_numbers(text: str, lang: str) -> str:
+    """Make "55" and "fifty-five" comparable; CJK languages compare 二 with 2."""
+    if lang in ("en", "fr"):
+        from num2words import num2words
+
+        text = re.sub(r"(?<=\d)[,\u00a0\u202f ](?=\d{3}\b)", "", text)
+        return re.sub(r"\d+", lambda m: f" {num2words(int(m[0]), lang=lang)} ", text)
+    return text.translate(str.maketrans("〇零一二三四五六七八九", "00123456789"))
+
+
 def normalize_text(text: str, lang: str) -> str:
-    text = unicodedata.normalize("NFKC", text).lower()
+    text = _spell_numbers(unicodedata.normalize("NFKC", text).lower(), lang)
     text = re.sub(r"['’]", " " if lang == "fr" else "", text)
     text = "".join(c if unicodedata.category(c)[0] in "LNM" else " " for c in text)
     return re.sub(r"\s+", "" if lang in CHARACTER_LANGS else " ", text).strip()
