@@ -5,7 +5,6 @@ import { call } from "@/api/client";
 import { useJobs, useProjectRefresh, useReport, useSegments } from "@/api/hooks";
 import type { Job, Lang, Project, Segment } from "@/api/types";
 import { sentenceAt } from "@/lib/ab-player";
-import { draftKey, useDrafts } from "@/lib/drafts";
 import { plural } from "@/lib/format";
 import { isActive, latestJob } from "@/lib/jobs";
 import { LANGUAGES } from "@/lib/languages";
@@ -86,7 +85,6 @@ function Editor({
   const player = useAbPlayer(project.source_audio_url, report?.audio_url ?? null);
   const scale = useMemo(() => melodyScale(segments), [segments]);
   const starts = useMemo(() => segments.map((s) => s.start), [segments]);
-  const drafts = useDrafts();
   const [open, setOpen] = useState<number | null>(null);
   const [help, setHelp] = useState(false);
   const [keys, setKeys] = useStored("shortcuts", "on");
@@ -94,10 +92,6 @@ function Editor({
 
   const current = usePlayerValue(player, (s) => sentenceAt(starts, s.time));
   const playing = usePlayerValue(player, (s) => s.playing);
-  const words = segments[current]?.words ?? [];
-  const word = usePlayerValue(player, (s) =>
-    s.playing && s.side === "original" ? words.findIndex((w) => s.time >= w.start && s.time < w.end) : -1,
-  );
 
   const addJob = (job: Job) => mutateJobs((list = []) => [job, ...list.filter((j) => j.id !== job.id)]);
   const show = (index: number, block: ScrollLogicalPosition = "nearest") => {
@@ -181,12 +175,11 @@ function Editor({
             lang={lang}
             segment={s}
             scale={scale}
-            draft={drafts[draftKey(project.id, lang, s.id)]}
             job={latestJob(jobs, { kind: "regenerate", lang, segment_id: s.id })}
             canRegenerate={project.profile_id !== null}
             open={open === s.id}
             current={i === current}
-            word={i === current ? word : -1}
+            player={player}
             onOpen={(wanted) => setOpen(wanted ? s.id : null)}
             onPlay={() => play(i)}
             onSaved={(changed) => void onSegment(changed)}

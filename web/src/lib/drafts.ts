@@ -29,14 +29,16 @@ export function setDraft(key: string, draft: Draft | null): void {
   listeners.forEach((run) => run());
 }
 
-export function useDrafts(): Readonly<Record<string, Draft>> {
+/** Only the sentence with this key renders when its draft changes. */
+export function useDraft(key: string): Draft | undefined {
+  const read = () => drafts[key];
   return useSyncExternalStore(
     (run) => {
       listeners.add(run);
       return () => listeners.delete(run);
     },
-    () => drafts,
-    () => drafts,
+    read,
+    read,
   );
 }
 

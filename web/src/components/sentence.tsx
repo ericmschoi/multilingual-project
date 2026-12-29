@@ -3,7 +3,8 @@
 import type { Ref } from "react";
 import { apiUrl, call } from "@/api/client";
 import type { Candidate, Job, Lang, Segment } from "@/api/types";
-import { changed, draftKey, setDraft, type Draft } from "@/lib/drafts";
+import type { AbPlayer } from "@/lib/ab-player";
+import { changed, draftKey, setDraft, useDraft, type Draft } from "@/lib/drafts";
 import { keepExisting, tokenize, toggleEmphasis } from "@/lib/emphasis";
 import { clock } from "@/lib/format";
 import { isActive } from "@/lib/jobs";
@@ -12,6 +13,7 @@ import { estimateRatio, FIT_TEXT, lengthFit } from "@/lib/length";
 import type { MelodyScale } from "@/lib/melody";
 import { metricInfo, type MetricKey } from "@/lib/metrics";
 import { useAction } from "@/lib/use-action";
+import { usePlayerValue } from "@/lib/use-player";
 import { Clip } from "./clip";
 import { Icon } from "./icon";
 import { LengthMeter } from "./length-meter";
@@ -26,14 +28,12 @@ interface Props {
   lang: Lang;
   segment: Segment;
   scale: MelodyScale;
-  draft: Draft | undefined;
   /** The latest regeneration of this sentence. */
   job: Job | undefined;
   canRegenerate: boolean;
   open: boolean;
   current: boolean;
-  /** Index of the Korean word being heard, or -1. */
-  word: number;
+  player: AbPlayer;
   onOpen: (open: boolean) => void;
   onPlay: () => void;
   onSaved: (segment: Segment) => void;
@@ -42,7 +42,8 @@ interface Props {
 }
 
 export function Sentence(props: Props) {
-  const { ref, segment, scale, lang, draft, job, open, current, word, onOpen, onPlay } = props;
+  const { ref, segment, scale, lang, job, open, current, player, onOpen, onPlay } = props;
+  const draft = useDraft(draftKey(props.projectId, lang, segment.id));
   const { translation } = segment;
   const number = segment.id + 1;
   const fit = translation && lengthFit(translation.length_ratio ?? 1);
@@ -60,7 +61,11 @@ export function Sentence(props: Props) {
       <div className={styles.source}>
         <Melody segment={segment} scale={scale} />
         <p className={styles.text}>
-          <SourceText text={segment.source_text} words={segment.words} now={word} />
+          {current ? (
+            <HeardText segment={segment} player={player} />
+          ) : (
+            <SourceText text={segment.source_text} words={segment.words} />
+          )}
         </p>
         {open && <Delivery segment={segment} />}
       </div>
@@ -96,11 +101,21 @@ export function Sentence(props: Props) {
             <span className="hidden"> sentence {number}</span>
           </Button>
         </div>
-        {open && translation && <Edit {...props} translation={translation} />}
+        {open && translation && <Edit {...props} draft={draft} translation={translation} />}
       </div>
       {open && <Takes {...props} />}
     </li>
   );
+}
+
+/** The Korean sentence with the word underlined that the original is saying. */
+function HeardText({ segment, player }: { segment: Segment; player: AbPlayer }) {
+  const now = usePlayerValue(player, (s) =>
+    s.playing && s.side === "original"
+      ? segment.words.findIndex((w) => s.time >= w.start && s.time < w.end)
+      : -1,
+  );
+  return <SourceText text={segment.source_text} words={segment.words} now={now} />;
 }
 
 const ENERGY = { calm: "Calm", neutral: "Neutral", excited: "Excited" };
@@ -136,7 +151,7 @@ function Edit({
   canRegenerate,
   onSaved,
   onJob,
-}: Props & { translation: NonNullable<Segment["translation"]> }) {
+}: Props & { draft: Draft | undefined; translation: NonNullable<Segment["translation"]> }) {
   const key = draftKey(projectId, lang, segment.id);
   const path = { project_id: projectId, lang, segment_id: segment.id };
   const saved: Draft = { text: translation.text, emphasis: translation.emphasis ?? [] };
