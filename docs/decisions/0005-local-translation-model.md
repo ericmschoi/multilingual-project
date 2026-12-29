@@ -25,6 +25,17 @@ This was a small reading test by the tech lead, not a scored translation benchma
 - Replies in the wrong language or containing Korean are rejected and retried, one sentence at a time.
 - Each sentence has a target length and a maximum. Lines that are still too long after synthesis are shortened once and spoken again.
 
+## Speaking rates
+
+The length estimate uses one speaking rate per language. The first guesses were compared with 24 VoxCPM2 clips per language and corrected:
+
+| Language | First guess | Measured / estimated length | Rate now |
+| --- | --- | --- | --- |
+| English | 2.7 words/s | 0.86 | 3.1 |
+| Japanese | 6.8 characters/s | 1.05 | 6.5 |
+| Chinese | 4.6 characters/s | 0.82 | 5.6 |
+| French | 3.0 words/s | 0.74 | 4.0 |
+
 ## Known gap
 
 The model rarely returns stressed words, so source emphasis is shown in the editor but is not reliably marked in the translation.

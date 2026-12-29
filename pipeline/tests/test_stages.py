@@ -94,8 +94,8 @@ def test_wrong_language_is_rejected():
 
 
 def test_length_budget():
-    assert max_units(5, Lang.EN) == 15
-    assert spoken_seconds("今日は本当にいい日です。", Lang.JA) == pytest.approx(11 / 6.8)
+    assert max_units(5, Lang.EN) == 17
+    assert spoken_seconds("今日は本当にいい日です。", Lang.JA) == pytest.approx(11 / 6.5)
 
 
 def test_srt_format():

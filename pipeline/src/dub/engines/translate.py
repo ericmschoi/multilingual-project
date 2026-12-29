@@ -15,8 +15,8 @@ NAMES = {
     Lang.FR: "French",
 }
 UNITS = {Lang.EN: "words", Lang.JA: "characters", Lang.ZH: "characters", Lang.FR: "words"}
-# Comfortable speaking rate, in the units above per second.
-RATES = {Lang.EN: 2.7, Lang.JA: 6.8, Lang.ZH: 4.6, Lang.FR: 3.0}
+# Units per second, fitted to the length of 24 VoxCPM2 clips per language (docs/decisions/0005).
+RATES = {Lang.EN: 3.1, Lang.JA: 6.5, Lang.ZH: 5.6, Lang.FR: 4.0}
 REGISTER = {
     Lang.EN: "casual: contractions and everyday words; formal: complete, polite sentences",
     Lang.JA: "casual: plain form (だ/である or colloquial); formal: です・ます",
