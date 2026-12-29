@@ -64,6 +64,29 @@ def test_video_input_gives_video_output(pipeline, tmp_path, media, profile_dir):
     assert au.has_video(tmp_path / "job" / r.files["mp4"])
 
 
+def test_video_codec_that_mp4_cannot_hold(tmp_path, media):
+    video, out = tmp_path / "in.webm", tmp_path / "out.mp4"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=s=161x91:r=10", "-i", str(media)]
+        + ["-shortest", "-c:v", "libvpx", str(video)],
+        check=True,
+    )
+    au.replace_audio(video, media, out)
+    assert au.has_video(out)
+
+
+def test_audio_that_starts_after_the_picture_stays_in_sync(tmp_path, media):
+    video = tmp_path / "late.mp4"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=s=160x90:r=10:d=5"]
+        + ["-itsoffset", "1.5", "-i", str(media), "-pix_fmt", "yuv420p", str(video)],
+        check=True,
+    )
+    plain, late = au.load_media(media)[0], au.load_media(video)[0]
+    assert len(late) - len(plain) == pytest.approx(1.5 * SR, abs=0.05 * SR)
+    assert np.abs(late[: int(1.4 * SR)]).max() < 0.001
+
+
 def test_other_voice_is_blocked(pipeline, tmp_path, profile_dir):
     sf.write(tmp_path / "other.wav", conftest_speech(hz=300), SR)
     with pytest.raises(DubError) as e:
