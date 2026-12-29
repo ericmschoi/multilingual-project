@@ -1,4 +1,4 @@
-# 0004: Gemma 4 12B translates locally
+# 0005: Gemma 4 12B translates locally
 
 Status: accepted, 2026-12-28
 
