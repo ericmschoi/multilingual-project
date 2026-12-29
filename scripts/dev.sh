@@ -24,9 +24,9 @@ if [ ! -f data/demo/ready ]; then
 fi
 
 export DUB_API_ORIGINS="${DUB_API_ORIGINS:-http://localhost:$web_port,http://127.0.0.1:$web_port}"
-export NEXT_PUBLIC_API_URL="${NEXT_PUBLIC_API_URL:-http://127.0.0.1:$api_port}"
+export API_URL="http://127.0.0.1:$api_port" PORT="$web_port"
 trap 'kill 0' INT TERM EXIT
 uv run --no-sync python -m dub_api &
-npm --prefix web run dev -- --port "$web_port" &
-echo "Open http://localhost:$web_port"
+npm --prefix web run dev &
+echo "Open http://127.0.0.1:$web_port"
 wait
