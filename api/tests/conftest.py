@@ -8,6 +8,7 @@ import soundfile as sf
 from dub.config import load_config
 from dub.pipeline import Pipeline
 from dub_api.app import create_app
+from dub_api.demo import register_demo_profile
 from dub_api.settings import Settings
 from fastapi.testclient import TestClient
 
@@ -112,7 +113,26 @@ def api(settings, pipeline, audio):
         yield client
 
 
+@pytest.fixture(scope="session")
+def voice(audio, tmp_path_factory):
+    folder = tmp_path_factory.mktemp("voice")
+    pipeline = Pipeline(load_config(ROOT / "pipeline" / "config" / "fake.yaml"))
+    pipeline.build_profile([audio["voice"]], folder)
+    return folder
+
+
 @pytest.fixture
-def profile(api):
-    """A ready profile. Built through the real job."""
-    return api.make_profile()
+def profile(api, voice, settings):
+    """A ready profile, without running its job again in every test."""
+    made = register_demo_profile(voice, "Me", settings)
+    return api.get(f"/api/profiles/{made}").json()
+
+
+@pytest.fixture
+def api_class():
+    return Api
+
+
+@pytest.fixture
+def script():
+    return load_script
