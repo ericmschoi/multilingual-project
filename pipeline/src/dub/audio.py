@@ -58,6 +58,17 @@ def has_video(path: Path) -> bool:
     return "video" in out.stdout
 
 
+def replace_audio(video: Path, audio: Path, out: Path) -> None:
+    """Write an MP4 with the picture of one file and the sound of another."""
+    inputs = ("-i", video, "-i", audio, "-map", "0:V:0", "-map", "1:a:0")
+    sound = ("-c:a", "aac", "-b:a", "192k", out)
+    try:
+        run_ffmpeg(*inputs, "-c:v", "copy", *sound)
+    except DubError:  # MP4 cannot hold every codec, for example VP8 from browser recordings
+        even = "scale=trunc(iw/2)*2:trunc(ih/2)*2"
+        run_ffmpeg(*inputs, "-vf", even, "-c:v", "libx264", "-pix_fmt", "yuv420p", *sound)
+
+
 def write_wav(path: Path, audio: np.ndarray, sr: int = RATE) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     sf.write(path, np.clip(audio.T if audio.ndim == 2 else audio, -1, 1), sr, subtype="PCM_16")

@@ -485,10 +485,7 @@ class Pipeline:
         files = {k: f"{lang.value}/dub.{k}" for k in ("wav", "mp3", "srt")}
         media = Path(json.loads((job_dir / "source.json").read_text())["media"])
         if media.exists() and au.has_video(media):
-            au.run_ffmpeg(
-                *("-i", media, "-i", folder / "dub.wav", "-map", "0:V:0", "-map", "1:a:0"),
-                *("-c:v", "copy", "-c:a", "aac", "-b:a", "192k", folder / "dub.mp4"),
-            )
+            au.replace_audio(media, folder / "dub.wav", folder / "dub.mp4")
             files["mp4"] = f"{lang.value}/dub.mp4"
         result.files = files
         result.metrics = metrics.mean_metrics(

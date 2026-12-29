@@ -64,6 +64,17 @@ def test_video_input_gives_video_output(pipeline, tmp_path, media, profile_dir):
     assert au.has_video(tmp_path / "job" / r.files["mp4"])
 
 
+def test_video_codec_that_mp4_cannot_hold(tmp_path, media):
+    video, out = tmp_path / "in.webm", tmp_path / "out.mp4"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=s=161x91:r=10", "-i", str(media)]
+        + ["-shortest", "-c:v", "libvpx", str(video)],
+        check=True,
+    )
+    au.replace_audio(video, media, out)
+    assert au.has_video(out)
+
+
 def test_other_voice_is_blocked(pipeline, tmp_path, profile_dir):
     sf.write(tmp_path / "other.wav", conftest_speech(hz=300), SR)
     with pytest.raises(DubError) as e:
