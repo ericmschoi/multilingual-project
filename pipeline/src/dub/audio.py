@@ -17,7 +17,7 @@ RATE = 48000
 IN_SYNC = ("-af", "aresample=async=1:first_pts=0")
 
 
-def run_ffmpeg(*args: str | Path, stdin: bytes | None = None) -> bytes:
+def run_ffmpeg(*args: str | Path | float, stdin: bytes | None = None) -> bytes:
     done = subprocess.run(
         ["ffmpeg", "-y", "-v", "error", "-nostdin" if stdin is None else "-hide_banner"]
         + [str(a) for a in args],
@@ -29,7 +29,7 @@ def run_ffmpeg(*args: str | Path, stdin: bytes | None = None) -> bytes:
     return done.stdout
 
 
-def load_media(path: Path) -> np.ndarray:
+def load_media(path: Path, max_seconds: float | None = None) -> np.ndarray:
     """Decode any audio or video file to (channels, samples), at most two channels."""
     if not path.is_file() or path.stat().st_size == 0:
         raise DubError("bad_audio", "The file is empty or missing.")
@@ -44,7 +44,8 @@ def load_media(path: Path) -> np.ndarray:
         raise DubError("bad_audio", "The file has no readable audio track.")
     n = min(int(channels), 2)
     form = ("-ac", n, "-ar", RATE, "-f", "f32le", "-")
-    raw = run_ffmpeg("-i", path, "-map", "0:a:0", *IN_SYNC, *form)
+    length = () if max_seconds is None else ("-t", max_seconds)
+    raw = run_ffmpeg("-i", path, "-map", "0:a:0", *IN_SYNC, *length, *form)
     audio = np.frombuffer(raw, dtype=np.float32).reshape(-1, n).T.copy()
     if audio.shape[1] == 0:
         raise DubError("bad_audio", "The audio track is empty.")

@@ -1,10 +1,12 @@
 import subprocess
+from pathlib import Path
 
 import numpy as np
 import pytest
 import soundfile as sf
 from dub import audio as au
 from dub.engines import base
+from dub.pipeline import write_text
 from dub.testing import FakeTTS
 from dub.types import Accent, DubError, Lang, Translation
 
@@ -13,7 +15,6 @@ SR = 48000
 
 def conftest_speech(**kw):
     from importlib.util import module_from_spec, spec_from_file_location
-    from pathlib import Path
 
     spec = spec_from_file_location("fixtures", Path(__file__).with_name("conftest.py"))
     module = module_from_spec(spec)
@@ -93,6 +94,41 @@ def test_other_voice_is_blocked(pipeline, tmp_path, profile_dir):
         pipeline.analyze(tmp_path / "other.wav", tmp_path / "job", profile_dir)
     assert e.value.code == "voice_mismatch"
     assert not (tmp_path / "job").exists()
+
+
+def test_other_voice_late_in_a_long_file_is_blocked(pipeline, tmp_path, profile_dir):
+    own, other = conftest_speech(sentences=61), conftest_speech(hz=300, sentences=40)
+    sf.write(tmp_path / "late.wav", np.concatenate([own, other]), SR)
+    with pytest.raises(DubError) as e:
+        pipeline.analyze(tmp_path / "late.wav", tmp_path / "job", profile_dir)
+    assert e.value.code == "voice_mismatch"
+
+
+def test_length_limits(pipeline, tmp_path, media):
+    pipeline.settings.max_input_seconds = 5
+    assert au.load_media(media, 6).shape[1] == 6 * SR  # the rest is not decoded
+    with pytest.raises(DubError) as e:
+        pipeline.verify_consent(media, "", tmp_path)
+    assert e.value.code == "too_long"
+    pipeline.settings.max_input_seconds = 15  # one recording fits, two do not
+    with pytest.raises(DubError) as e:
+        pipeline.build_profile([media, media], tmp_path / "p")
+    assert e.value.code == "too_long"
+
+
+def test_crash_while_saving_keeps_the_previous_file(tmp_path, monkeypatch):
+    write_text(tmp_path / "result.json", "old")
+    monkeypatch.setattr(Path, "replace", lambda *_: (_ for _ in ()).throw(OSError("crash")))
+    with pytest.raises(OSError):
+        write_text(tmp_path / "result.json", "new")
+    assert (tmp_path / "result.json").read_text() == "old"
+
+
+def test_engine_that_cannot_be_built_does_not_block_the_next_one(pipeline):
+    pipeline.config.tts.use = "dub.testing:Missing"
+    with pytest.raises(AttributeError):
+        pipeline._engine("tts")
+    assert pipeline._engine("asr")
 
 
 @pytest.mark.parametrize(

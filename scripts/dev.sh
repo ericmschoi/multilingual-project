@@ -16,7 +16,8 @@ for port in "$api_port" "$web_port"; do
 done
 
 uv sync -q --all-packages --all-extras
-[ -d web/node_modules ] || npm --prefix web ci
+# npm writes this file last, so an interrupted or outdated installation is repeated.
+[ web/package-lock.json -nt web/node_modules/.package-lock.json ] && npm --prefix web ci
 if [ ! -f data/demo/ready ]; then
   echo "First run: downloading about 13 GB of models and preparing demo voices."
   uv run --no-sync python scripts/setup_demo.py

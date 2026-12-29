@@ -40,7 +40,7 @@ class PipelineService(Protocol):
     def verify_consent(self, recording: Path, statement: str, profile_dir: Path) -> float:
         """Check the spoken consent statement and return the text match from 0 to 1.
 
-        Raises DubError: bad_audio, consent_mismatch, voice_mismatch, no_profile.
+        Raises DubError: bad_audio, too_long, consent_mismatch, voice_mismatch, no_profile.
         """
 
     def analyze(

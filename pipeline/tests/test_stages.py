@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 from dub import audio as au
-from dub.analysis import find_nonverbal, mark_emphasis, snap, split_sentences
+from dub.analysis import analyze_voice, find_nonverbal, mark_emphasis, snap, split_sentences
 from dub.engines.translate import max_units, parse, right_language, spoken_seconds
 from dub.pipeline import srt
 from dub.testing import tone
@@ -30,6 +30,13 @@ def test_long_sentence_is_split_and_no_word_is_lost():
 def test_snap_removes_leading_silence():
     assert snap(0.0, 5.0, [(0.77, 4.9)])[0] == pytest.approx(0.72)
     assert snap(0.0, 1.0, []) == (0.0, 1.0)
+
+
+def test_words_after_the_end_are_dropped():
+    x = tone(2, SR)
+    late = words((" 하나.", 0, 1.9), (" 둘.", 3.5, 4.5))
+    found = analyze_voice(x, np.zeros_like(x), late, [(0, 2)], None).segments
+    assert [s.text for s in found] == ["하나."]
 
 
 def test_breath_between_sentences_is_found():
@@ -100,3 +107,4 @@ def test_length_budget():
 
 def test_srt_format():
     assert srt([(0, 3661.5, "Hi")]) == "1\n00:00:00,000 --> 01:01:01,500\nHi\n\n"
+    assert srt([(0, 1, "a\n\nb")]).endswith("\na b\n\n")

@@ -68,7 +68,10 @@ def _spell_numbers(text: str, lang: str) -> str:
         from num2words import num2words
 
         text = re.sub(r"(?<=\d)[,\u00a0\u202f ](?=\d{3}\b)", "", text)
-        return re.sub(r"\d+", lambda m: f" {num2words(int(m[0]), lang=lang)} ", text)
+        # Longer runs of digits are recognition errors, and num2words fails on very long ones.
+        return re.sub(
+            r"(?<!\d)\d{1,15}(?!\d)", lambda m: f" {num2words(int(m[0]), lang=lang)} ", text
+        )
     return text.translate(str.maketrans("〇零一二三四五六七八九", "00123456789"))
 
 

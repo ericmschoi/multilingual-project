@@ -165,11 +165,13 @@ def analyze_voice(
     profile: VoiceProfile | None,
 ) -> Analysis:
     segments: list[Segment] = []
+    total = len(voice) / RATE
     for group in split_sentences(words):
         text = "".join(w.text for w in group).strip()
         start, end = snap(group[0].start, group[-1].end, spans)
         if segments:
             start = max(start, segments[-1].end)
+        end = min(end, total)  # the transcriber can place words after the end
         if not text or end - start < 0.15:
             continue
         segments.append(
@@ -177,7 +179,6 @@ def analyze_voice(
                 id=len(segments), start=round(start, 3), end=round(end, 3), text=text, words=group
             )
         )
-    total = len(voice) / RATE
     for i, s in enumerate(segments):
         s.end = min(s.end, total)
         s.prosody = prosody_map(voice, s, profile.f0_median_hz if profile else None)

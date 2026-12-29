@@ -64,6 +64,7 @@ def test_error_rate_ignores_number_spelling():
     assert m.error_rate("fifty-five cases", "55 cases", "en") == 0
     assert m.error_rate("cinquante-cinq affaires", "55 affaires", "fr") == 0
     assert m.error_rate("第二段階", "第2段階", "ja") == 0
+    assert m.error_rate("hi", "1" * 400, "en") == 1  # num2words cannot spell this
 
 
 def test_unintelligible_candidate_loses():

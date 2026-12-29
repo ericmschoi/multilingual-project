@@ -58,12 +58,12 @@ class Pipeline:
     def _engine(self, name: str):
         """Return an engine, keeping only one large model in memory at a time."""
         heavy = {"asr", "separation", "translation", "tts"}
-        if name in heavy and self._active not in (None, name):
-            self._engines[self._active].unload()
-        if name in heavy:
-            self._active = name
         if name not in self._engines:
             self._engines[name] = getattr(self.config, name).build()
+        if name in heavy and self._active != name:
+            if self._active:
+                self._engines[self._active].unload()
+            self._active = name
         return self._engines[name]
 
     def close(self) -> None:
@@ -79,10 +79,15 @@ class Pipeline:
         on_progress(Progress(stage="profile", fraction=0.05, message="Reading recordings"))
         if not recordings:
             raise DubError("bad_audio", "Add at least one recording.")
-        parts = []
+        parts, seconds = [], 0.0
         for path in recordings:
-            media = au.load_media(path)
-            self._check_length(media)
+            media = self._load(path)
+            seconds += media.shape[1] / RATE
+            if seconds > self.settings.max_input_seconds:
+                minutes = self.settings.max_input_seconds / 60
+                raise DubError(
+                    "too_long", f"The recordings are longer than {minutes:.0f} minutes in total."
+                )
             parts += [media.mean(axis=0), np.zeros(RATE // 2, np.float32)]
         mixed = np.concatenate(parts)
         voice, background = self._engine("separation").separate(mixed[None], RATE)
@@ -132,7 +137,7 @@ class Pipeline:
             breath_files=names,
             speech_seconds=round(spoken, 1),
         )
-        (profile_dir / "profile.json").write_text(profile.model_dump_json(indent=1))
+        write_text(profile_dir / "profile.json", profile.model_dump_json(indent=1))
         on_progress(Progress(stage="profile", fraction=1.0, message="Voice profile ready"))
         return profile
 
@@ -148,19 +153,22 @@ class Pipeline:
         path = profile_dir / "profile.json"
         if not path.exists():
             raise DubError("no_profile", "Create a voice profile first.")
-        return VoiceProfile.model_validate_json(path.read_text())
+        return VoiceProfile.model_validate_json(path.read_text("utf-8"))
 
-    def _check_length(self, media: np.ndarray) -> None:
-        if media.shape[1] / RATE > self.settings.max_input_seconds:
-            minutes = self.settings.max_input_seconds / 60
-            raise DubError("too_long", f"The file is longer than {minutes:.0f} minutes.")
+    def _load(self, path: Path) -> np.ndarray:
+        """Decode a file, but never more than the limit: some containers hide their duration."""
+        limit = self.settings.max_input_seconds
+        media = au.load_media(path, limit + 1)
+        if media.shape[1] / RATE > limit:
+            raise DubError("too_long", f"The file is longer than {limit / 60:.0f} minutes.")
+        return media
 
     def verify_consent(self, recording: Path, statement: str, profile_dir: Path) -> float:
         """Check that the recording says the statement in the profile's voice.
 
         Returns the text match from 0 to 1. Raises DubError consent_mismatch or voice_mismatch.
         """
-        clip = au.load_media(recording).mean(axis=0)
+        clip = self._load(recording).mean(axis=0)
         words = self._engine("asr").transcribe(clip, RATE, "ko")
         errors = metrics.error_rate(statement, "".join(w.text for w in words), "ko")
         match = max(0.0, 1.0 - (1.0 if errors is None else errors))
@@ -185,8 +193,7 @@ class Pipeline:
     ) -> Analysis:
         profile = self.load_profile(profile_dir)
         on_progress(Progress(stage="separate", fraction=0.05, message="Separating voice"))
-        source = au.load_media(media)
-        self._check_length(source)
+        source = self._load(media)
         voice, background = self._engine("separation").separate(source, RATE)
         spans = self._engine("vad").spans(voice, RATE)
         if sum(b - a for a, b in spans) < 0.3:
@@ -204,20 +211,30 @@ class Pipeline:
         au.write_wav(job_dir / "background.wav", background)
         for s in analysis.segments:
             au.write_wav(self._reference(job_dir, s.id), au.fade(au.cut(voice, s.start, s.end)))
-        (job_dir / "analysis.json").write_text(analysis.model_dump_json(indent=1))
-        (job_dir / "source.json").write_text(json.dumps({"media": str(media.resolve())}))
+        write_text(job_dir / "source.json", json.dumps({"media": str(media.resolve())}))
+        # Last, because its presence means that the other files are complete.
+        write_text(job_dir / "analysis.json", analysis.model_dump_json(indent=1))
         on_progress(Progress(stage="prosody", fraction=1.0, message="Analysis ready"))
         return analysis
 
     def _verify_voice(
         self, voice: np.ndarray, spans: list[tuple[float, float]], profile: VoiceProfile
     ) -> None:
-        """Block the job when the speaker, or a large part of the speech, is someone else."""
+        """Block the job when the speaker, or a large part of the speech, is someone else.
+
+        Long files are sampled from start to end, so a second speaker cannot hide after the start.
+        """
         judge, target = self._engine("judge"), np.array(profile.embedding)
         speech = np.concatenate([au.cut(voice, a, b) for a, b in spans])
-        overall = float(judge.embed(speech[: 60 * RATE], RATE) @ target)
+        if len(speech) > 60 * RATE:
+            starts = np.linspace(0, len(speech) - 5 * RATE, 12).astype(int)
+            speech = np.concatenate([speech[i : i + 5 * RATE] for i in starts])
+        overall = float(judge.embed(speech, RATE) @ target)
+        long = [s for s in spans if s[1] - s[0] >= 2.0]
+        if len(long) > 60:
+            long = [long[i] for i in np.linspace(0, len(long) - 1, 60).astype(int)]
         other = total = 0.0
-        for a, b in [s for s in spans if s[1] - s[0] >= 2.0][:60]:
+        for a, b in long:
             total += b - a
             if float(judge.embed(au.cut(voice, a, b), RATE) @ target) < 0.25:
                 other += b - a
@@ -234,17 +251,19 @@ class Pipeline:
 
     @staticmethod
     def _load_analysis(job_dir: Path) -> Analysis:
-        return Analysis.model_validate_json((job_dir / "analysis.json").read_text())
+        return Analysis.model_validate_json((job_dir / "analysis.json").read_text("utf-8"))
 
     @staticmethod
     def load_result(job_dir: Path, lang: Lang) -> LanguageResult:
-        return LanguageResult.model_validate_json((job_dir / lang / "result.json").read_text())
+        return LanguageResult.model_validate_json(
+            (job_dir / lang / "result.json").read_text("utf-8")
+        )
 
     @staticmethod
     def _save(job_dir: Path, result: LanguageResult) -> None:
         folder = job_dir / result.lang
         folder.mkdir(parents=True, exist_ok=True)
-        (folder / "result.json").write_text(result.model_dump_json(indent=1, by_alias=True))
+        write_text(folder / "result.json", result.model_dump_json(indent=1, by_alias=True))
 
     # --- dubbing -----------------------------------------------------------------
 
@@ -483,7 +502,7 @@ class Pipeline:
         au.run_ffmpeg("-i", folder / "dub.wav", "-b:a", "192k", folder / "dub.mp3")
         (folder / "dub.srt").write_text(srt(placed), encoding="utf-8")
         files = {k: f"{lang.value}/dub.{k}" for k in ("wav", "mp3", "srt")}
-        media = Path(json.loads((job_dir / "source.json").read_text())["media"])
+        media = Path(json.loads((job_dir / "source.json").read_text("utf-8"))["media"])
         if media.exists() and au.has_video(media):
             au.replace_audio(media, folder / "dub.wav", folder / "dub.mp4")
             files["mp4"] = f"{lang.value}/dub.mp4"
@@ -505,13 +524,22 @@ class Pipeline:
         return np.stack([au.limit(c * gain, ceiling) for c in mix])
 
 
+def write_text(path: Path, text: str) -> None:
+    """Replace a file in one step, so that a crash cannot leave half of it."""
+    part = path.with_name(path.name + ".part")
+    part.write_text(text, encoding="utf-8")
+    part.replace(path)
+
+
 def srt(lines: list[tuple[float, float, str]]) -> str:
     def stamp(t: float) -> str:
         ms = round(t * 1000)
         return f"{ms // 3600000:02}:{ms // 60000 % 60:02}:{ms // 1000 % 60:02},{ms % 1000:03}"
 
     return "".join(
-        f"{i}\n{stamp(a)} --> {stamp(b)}\n{text}\n\n" for i, (a, b, text) in enumerate(lines, 1)
+        # A blank line would end the subtitle early.
+        f"{i}\n{stamp(a)} --> {stamp(b)}\n{' '.join(text.split())}\n\n"
+        for i, (a, b, text) in enumerate(lines, 1)
     )
 
 
