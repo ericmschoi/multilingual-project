@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from dub import audio as au
 from dub.analysis import find_nonverbal, mark_emphasis, snap, split_sentences
-from dub.engines.translate import max_units, parse, spoken_seconds
+from dub.engines.translate import max_units, parse, right_language, spoken_seconds
 from dub.pipeline import srt
 from dub.testing import tone
 from dub.types import Lang, Segment, Word
@@ -75,11 +75,22 @@ def test_limit_never_clips():
 
 def test_reply_parsing():
     reply = 'Sure!\n[{"id": 1, "text": "Hi *there*", "register": "casual"}, {"id": 9, "text": "x"}]'
-    assert parse(reply, {1})[1]["text"] == "Hi there"
+    assert parse(reply, {1}, Lang.EN)[1]["text"] == "Hi there"
     broken = '[{"id": 1, "text": "ok"}, {"id": 2, "text": '
-    assert set(parse(broken, {1, 2})) == {1}
-    assert parse('[{"id": 1, "text": "안녕 hello"}]', {1}) == {}
-    assert parse("no json", {1}) == {}
+    assert set(parse(broken, {1, 2}, Lang.EN)) == {1}
+    assert parse('[{"id": 1, "text": "안녕 hello"}]', {1}, Lang.EN) == {}
+    assert parse("no json", {1}, Lang.EN) == {}
+
+
+def test_wrong_language_is_rejected():
+    english = "So, I went to a cafe and ran into an old friend."
+    assert right_language(english, Lang.EN) and not right_language(english, Lang.FR)
+    french = "Du coup, je suis allé dans un café et j'ai croisé une amie."
+    assert right_language(french, Lang.FR) and not right_language(french, Lang.EN)
+    assert not right_language("今日はいい日です", Lang.ZH)
+    assert not right_language("今天真是个好日子啊", Lang.JA)
+    assert not right_language("Hey, something funny happened yesterday.", Lang.FR)
+    assert right_language("Merci !", Lang.FR)
 
 
 def test_length_budget():
