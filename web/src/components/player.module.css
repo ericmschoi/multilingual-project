@@ -1,0 +1,190 @@
+.player {
+  display: grid;
+  gap: var(--s3);
+  padding: var(--s3) 0 var(--s4);
+  border-top: 1px solid var(--edge);
+  background: var(--paper);
+}
+
+.dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin: var(--s5) calc(-1 * var(--s3)) 0;
+  padding-inline: var(--s3);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s4);
+}
+
+.play {
+  width: 3rem;
+  height: 3rem;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--on-ink);
+  cursor: pointer;
+}
+
+.play:focus-visible {
+  border-radius: 50%;
+}
+
+.play:disabled {
+  background: var(--well);
+  color: var(--ink-soft);
+  cursor: default;
+}
+
+.player[data-side="dub"] .play:enabled {
+  background: var(--jade);
+  color: var(--on-jade);
+}
+
+.sides {
+  display: flex;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--sheet);
+}
+
+.sides label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: var(--touch);
+  padding: 0 var(--s4);
+  font-weight: 600;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.sides input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.sides label:has(:checked) {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.sides label[data-side="dub"]:has(:checked) {
+  background: var(--jade);
+  color: var(--on-jade);
+}
+
+.sides label:has(:disabled) {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.sides label:has(:focus-visible) {
+  outline: 3px solid var(--jade);
+  outline-offset: 2px;
+  z-index: 1;
+}
+
+.time {
+  font-size: var(--text-m);
+}
+
+.end {
+  margin-left: auto;
+}
+
+.scroller {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+
+.timeline {
+  position: relative;
+  min-width: 100%;
+  height: 4.25rem;
+  background: var(--sheet);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  cursor: pointer;
+  touch-action: pan-x;
+}
+
+.timeline:focus-visible {
+  outline-offset: -3px;
+}
+
+.sentence {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  padding: 0.35rem 0;
+  border-bottom: 4px solid var(--edge);
+}
+
+.sentence[data-current="true"] {
+  background: var(--well);
+}
+
+.player[data-side="dub"] .sentence {
+  border-bottom-color: var(--jade);
+}
+
+.player .sentence[data-mark="old"] {
+  border-bottom: 4px dashed var(--amber);
+}
+
+.head {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink);
+  pointer-events: none;
+}
+
+.player[data-side="dub"] .head {
+  background: var(--jade);
+}
+
+.failed {
+  color: var(--red);
+  font-weight: 600;
+}
+
+/* Shortcuts need a keyboard. */
+@media (pointer: coarse) {
+  .end {
+    display: none;
+  }
+}
+
+@media (max-width: 40rem) {
+  .player {
+    gap: var(--s2);
+    padding-bottom: var(--s2);
+  }
+
+  .controls {
+    gap: var(--s2) var(--s3);
+  }
+
+  .sides label {
+    padding: 0 var(--s3);
+  }
+
+  .dock .timeline {
+    height: 3.25rem;
+  }
+}

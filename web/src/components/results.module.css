@@ -1,0 +1,251 @@
+.sections {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s7);
+}
+
+.downloads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.fit {
+  display: grid;
+  gap: var(--s4);
+}
+
+.fit > li {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: var(--s2) var(--s6);
+  align-items: center;
+  padding: var(--s3) 0;
+  border-top: 1px solid var(--line);
+}
+
+.fitName {
+  font-size: var(--text-l);
+}
+
+.fitName[data-current="true"] {
+  font-weight: 600;
+}
+
+.score {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--s3);
+}
+
+.score strong {
+  font-size: var(--text-xl);
+  font-variant-numeric: tabular-nums;
+}
+
+.fitBar {
+  height: 14px;
+  border-radius: 2px;
+  background: var(--well);
+}
+
+.fitBar > span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--edge);
+}
+
+.fitBar[data-current="true"] > span {
+  background: var(--jade);
+}
+
+.parts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s3);
+}
+
+.parts dt {
+  font-size: var(--text-s);
+  color: var(--ink-soft);
+}
+
+.parts dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.explain {
+  grid-column: 2 / -1;
+}
+
+.metrics > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) 8rem minmax(0, 1fr) 4rem;
+  gap: var(--s1) var(--s5);
+  align-items: center;
+  padding: var(--s3) 0;
+  border-top: 1px solid var(--line);
+}
+
+.value {
+  font-size: var(--text-xl);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.value small {
+  display: block;
+  font-size: var(--text-s);
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+
+.gauge {
+  position: relative;
+  height: 10px;
+  margin-bottom: var(--s2);
+  border-radius: 2px;
+  background: var(--well);
+}
+
+.gauge > span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 2px;
+  background: color-mix(in oklab, var(--jade) 45%, var(--well));
+}
+
+.gauge > i {
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  width: 4px;
+  margin-left: -2px;
+  border-radius: 1px;
+  background: var(--ink);
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  min-width: 68rem;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th,
+.table td {
+  padding: var(--s3) var(--s3) var(--s3) 0;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  vertical-align: top;
+}
+
+.table thead th {
+  font-size: var(--text-s);
+  color: var(--ink-soft);
+  vertical-align: bottom;
+}
+
+.table th:first-child,
+.table td:first-child {
+  text-align: left;
+}
+
+.table tbody th {
+  width: 24rem;
+  font-weight: 400;
+}
+
+.table tbody th p + p {
+  margin-top: var(--s1);
+}
+
+.open {
+  display: inline-block;
+  padding: var(--s1) 0;
+  font-weight: 600;
+}
+
+.table td:not(:first-child),
+.table thead th:not(:first-child) {
+  position: relative;
+  padding-right: 1.4rem;
+}
+
+.table td[data-grade="fair"],
+.fair {
+  color: var(--amber);
+}
+
+.table td[data-grade="poor"],
+.poor {
+  color: var(--red);
+  font-weight: 600;
+}
+
+/* Fair is a ring and poor is a filled dot, so the grade does not depend on color. */
+.table td[data-grade="fair"]::after,
+.table td[data-grade="poor"]::after,
+.fair::after,
+.poor::after {
+  content: "";
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-left: var(--s1);
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+
+.table td[data-grade]::after {
+  position: absolute;
+  right: 0.55rem;
+  top: 1.2rem;
+}
+
+.table td[data-grade="poor"]::after,
+.poor::after {
+  background: currentColor;
+}
+
+@media (max-width: 60rem) {
+  .fit > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .explain {
+    grid-column: 1;
+  }
+
+  .metrics > li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .metrics > li > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .metrics .range {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+
+  /* Leave the first scores in view as a hint that the table scrolls. */
+  .table {
+    min-width: 56rem;
+  }
+
+  .table tbody th {
+    width: 13rem;
+    min-width: 13rem;
+  }
+}

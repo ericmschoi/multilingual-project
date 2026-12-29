@@ -18,6 +18,10 @@ It is a local prototype. Each sentence is synthesized with its own source audio 
 | `docs/` | Progress log, decisions, recording guide, reports |
 | `samples/` | Manifest for public test speech; audio is downloaded, not committed |
 
+## Run it
+
+`make setup` installs everything. `make dev` starts the API and the web interface on http://127.0.0.1:3000. To try the interface without models, run `make api-fake` and `make web` in two terminals. See [web/README.md](web/README.md) for the web commands and tests.
+
 ## API
 
 `make api` starts the service on http://127.0.0.1:8000 (interactive reference at `/docs`). `make api-fake` starts it with tone generators instead of models and writes matching recordings to `data/fake`. After changing a route or schema, run `uv run python scripts/export_openapi.py`.
