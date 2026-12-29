@@ -157,10 +157,10 @@ def test_frames_do_not_drift_at_fractional_hops():
 def test_ten_minute_recording_is_measured_quickly():
     sr = 48000
     x = np.tile(voice(10.0, sr=sr), 60)
-    start = time.perf_counter()
+    start = time.process_time()
     assert len(sig.rms_db(x, sr)) == 60000
     assert sig.lufs(x, sr) is not None and sig.ltas(x, sr) is not None
-    assert time.perf_counter() - start < 5
+    assert time.process_time() - start < 5
 
 
 def test_non_finite_metrics_do_not_spread():
