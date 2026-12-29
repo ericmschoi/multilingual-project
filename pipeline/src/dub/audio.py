@@ -13,6 +13,8 @@ from scipy.signal import fftconvolve, firwin2, welch
 from .types import DubError
 
 RATE = 48000
+# Audio may start later than the picture or have gaps. Fill both with silence to stay in sync.
+IN_SYNC = ("-af", "aresample=async=1:first_pts=0")
 
 
 def run_ffmpeg(*args: str | Path, stdin: bytes | None = None) -> bytes:
@@ -41,7 +43,8 @@ def load_media(path: Path) -> np.ndarray:
     if probe.returncode != 0 or not channels.isdigit():
         raise DubError("bad_audio", "The file has no readable audio track.")
     n = min(int(channels), 2)
-    raw = run_ffmpeg("-i", path, "-map", "0:a:0", "-ac", n, "-ar", RATE, "-f", "f32le", "-")
+    form = ("-ac", n, "-ar", RATE, "-f", "f32le", "-")
+    raw = run_ffmpeg("-i", path, "-map", "0:a:0", *IN_SYNC, *form)
     audio = np.frombuffer(raw, dtype=np.float32).reshape(-1, n).T.copy()
     if audio.shape[1] == 0:
         raise DubError("bad_audio", "The audio track is empty.")
@@ -56,6 +59,17 @@ def has_video(path: Path) -> bool:
         text=True,
     )
     return "video" in out.stdout
+
+
+def replace_audio(video: Path, audio: Path, out: Path) -> None:
+    """Write an MP4 with the picture of one file and the sound of another."""
+    inputs = ("-i", video, "-i", audio, "-map", "0:V:0", "-map", "1:a:0")
+    sound = ("-c:a", "aac", "-b:a", "192k", out)
+    try:
+        run_ffmpeg(*inputs, "-c:v", "copy", *sound)
+    except DubError:  # MP4 cannot hold every codec, for example VP8 from browser recordings
+        even = "scale=trunc(iw/2)*2:trunc(ih/2)*2"
+        run_ffmpeg(*inputs, "-vf", even, "-c:v", "libx264", "-pix_fmt", "yuv420p", *sound)
 
 
 def write_wav(path: Path, audio: np.ndarray, sr: int = RATE) -> None:
