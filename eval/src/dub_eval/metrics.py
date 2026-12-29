@@ -136,10 +136,14 @@ def _unit(value: float | None, bad: float, good: float) -> float:
     return float(np.clip((value - bad) / (good - bad), 0, 1))
 
 
+def _octaves_off(ratio: float) -> float:
+    return abs(float(np.log2(max(ratio, 0.05))))
+
+
 def candidate_score(m: SegmentMetrics) -> float:
     """Rank candidates from 0 to 1. Unintelligible output cannot win on voice alone."""
-    spread = None if m.pitch_range_ratio is None else abs(np.log2(max(m.pitch_range_ratio, 0.05)))
-    timing = None if m.duration_ratio is None else abs(np.log2(max(m.duration_ratio, 0.05)))
+    spread = None if m.pitch_range_ratio is None else _octaves_off(m.pitch_range_ratio)
+    timing = None if m.duration_ratio is None else _octaves_off(m.duration_ratio)
     parts = (
         (0.28, _unit(m.speaker_similarity, 0.2, 0.75)),
         (0.22, _unit(m.mos, 2.0, 4.3)),
@@ -155,12 +159,19 @@ def candidate_score(m: SegmentMetrics) -> float:
 
 
 def mean_metrics(items: list[SegmentMetrics]) -> SegmentMetrics:
-    """Average each metric over the segments where it was measured."""
+    """Average each metric over the segments where it was measured.
+
+    Loudness difference is averaged as a magnitude. Pitch range ratio becomes a match from 0 to 1.
+    """
     out = {}
     for name in SegmentMetrics.model_fields:
         values = [v for i in items if (v := getattr(i, name)) is not None and np.isfinite(v)]
         if name == "loudness_diff_lu":
             values = [abs(v) for v in values]
+        if name == "pitch_range_ratio" and values:
+            # Report the typical distance from 1 so that 0.5 and 2 do not cancel out.
+            out[name] = float(2 ** -np.mean([_octaves_off(v) for v in values]))
+            continue
         out[name] = float(np.mean(values)) if values else None
     return SegmentMetrics(**out)
 
@@ -169,7 +180,7 @@ def fit_score(lang: str, m: SegmentMetrics) -> FitScore:
     """Combine speaker similarity, naturalness and pitch-range match for one language."""
     similarity = _unit(m.speaker_similarity, 0.2, 0.75)
     naturalness = _unit(m.mos, 2.0, 4.3)
-    spread = None if m.pitch_range_ratio is None else abs(np.log2(max(m.pitch_range_ratio, 0.05)))
+    spread = None if m.pitch_range_ratio is None else _octaves_off(m.pitch_range_ratio)
     range_match = _unit(spread, 1.0, 0.0)
     labels = {
         "voice similarity": similarity,

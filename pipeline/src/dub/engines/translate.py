@@ -68,7 +68,7 @@ def parse(reply: str, wanted: set[int]) -> dict[int, dict]:
     reply = re.sub(r"<think>.*?</think>", "", reply, flags=re.S)
     match = re.search(r"\[\s*\{.*\}\s*\]", reply, flags=re.S)
     try:
-        rows = json.loads(match[0]) if match else []
+        rows = json.loads(match[0] if match else "")
     except json.JSONDecodeError:
         rows = []
         for item in re.findall(r"\{[^{}]*\}", reply):

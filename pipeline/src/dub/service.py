@@ -32,7 +32,10 @@ class PipelineService(Protocol):
     def build_profile(
         self, recordings: list[Path], profile_dir: Path, on_progress: OnProgress = ignore_progress
     ) -> VoiceProfile:
-        """Create profile_dir/profile.json. Raises DubError: bad_audio, no_speech, too_short, too_long."""
+        """Create profile_dir/profile.json.
+
+        Raises DubError: bad_audio, no_speech, too_short, too_long.
+        """
 
     def verify_consent(self, recording: Path, statement: str, profile_dir: Path) -> float:
         """Check the spoken consent statement and return the text match from 0 to 1.

@@ -1,0 +1,9 @@
+# Test configuration: the real pipeline with tone-generating engines.
+asr: {use: "dub.testing:FakeASR"}
+separation: {use: "dub.testing:FakeSeparation"}
+vad: {use: "dub.testing:FakeVAD"}
+translation: {use: "dub.testing:FakeTranslation"}
+tts: {use: "dub.testing:FakeTTS"}
+judge: {use: "dub.testing:FakeJudge"}
+settings:
+  candidates: 3

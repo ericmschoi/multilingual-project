@@ -124,6 +124,8 @@ def find_nonverbal(
     edges = [0.0] + [t for s in segments for t in (s.start, s.end)] + [len(voice) / RATE]
     for a, b in zip(edges[::2], edges[1::2], strict=True):
         i, j = int((a + 0.02) / sig.FRAME_S), int((b - 0.02) / sig.FRAME_S)
+        if j <= i:
+            continue
         on = level[i:j] > max(floor + 8, -70)
         start = None
         for k, loud in enumerate(np.append(on, False)):

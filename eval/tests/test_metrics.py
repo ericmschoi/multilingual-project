@@ -73,6 +73,11 @@ def test_unintelligible_candidate_loses():
     assert clear > 2 * garbled
 
 
+def test_mean_pitch_range_does_not_cancel_out():
+    items = [SegmentMetrics(pitch_range_ratio=r) for r in (0.5, 2.0)]
+    assert m.mean_metrics(items).pitch_range_ratio == pytest.approx(0.5)
+
+
 def test_fit_score_bounds():
     top = m.fit_score("en", SegmentMetrics(speaker_similarity=0.9, mos=5, pitch_range_ratio=1))
     assert top.score == 100
