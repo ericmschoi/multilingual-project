@@ -84,7 +84,10 @@ def test_full_flow(api, audio, tmp_path, ffmpeg):
     assert not other["needs_render"]
 
     folder = api.context.storage.project(project["id"])
-    assert len(list((folder / "output" / "en").iterdir())) == 1
+    # The previous files stay for requests that are still reading them; older ones are removed.
+    assert len(list((folder / "output" / "en").iterdir())) == 2
+    api.wait(api.post(f"{base}/render").json())
+    assert len(list((folder / "output" / "en").iterdir())) == 2
     assert api.delete(f"/api/projects/{project['id']}").status_code == 204
     assert not folder.exists() and api.get("/api/projects").json() == []
 

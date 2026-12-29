@@ -253,7 +253,8 @@ class Worker:
             report(Progress(stage="separate", fraction=0.0, message="Reading the file"))
             # Browsers cannot play every upload format.
             playable = self.storage.source_audio(project.id)
-            au.run_ffmpeg("-i", media, "-map", "0:a:0", "-ac", 2, "-b:a", "192k", playable)
+            sound = ("-map", "0:a:0", *au.IN_SYNC, "-ac", 2, "-b:a", "192k")
+            au.run_ffmpeg("-i", media, *sound, playable)
             with self.sessions.begin() as s:
                 row = s.get_one(m.Project, project.id)
                 row.has_source_audio, row.has_video = True, au.has_video(media)
@@ -329,6 +330,7 @@ class Worker:
         files = self.storage.publish(project_id, result.lang, result.files, version)
         with self.sessions.begin() as s:
             row = s.get_one(m.ProjectLanguage, (project_id, result.lang))
+            previous = row.version
             row.status, row.progress, row.error = "ready", 1.0, None
             row.files, row.version, row.rendered_at = files, version, m.now()
             row.metrics = result.metrics.model_dump()
@@ -337,7 +339,8 @@ class Worker:
                 segment = s.get_one(m.Segment, (project_id, result.lang, made.segment_id))
                 _store_candidates(segment, made)
                 segment.translation = segment.spoken
-        self.storage.drop_old_outputs(project_id, result.lang, keep=version)
+        # A request may have read the previous version just before the change above.
+        self.storage.drop_old_outputs(project_id, result.lang, keep={version, previous})
 
 
 def _store_candidates(segment: m.Segment, made: DubbedSegment) -> None:

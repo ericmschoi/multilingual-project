@@ -99,6 +99,25 @@ def test_edit_during_regeneration_is_kept(api, profile, gate):
     assert segment["translation"]["text"] == "Newer text" and segment["stale"]
 
 
+def test_requests_survive_a_render_that_replaces_the_files(api, profile, monkeypatch):
+    """A request reads the version from the database first and opens its files later."""
+    project = api.make_project(profile)
+    base = f"/api/projects/{project['id']}/languages/en"
+    output, rendered = api.context.storage.output, []
+
+    def slow(*args):
+        if not rendered and threading.current_thread().name != "dub-worker":
+            rendered.append(True)
+            api.wait(api.post(f"{base}/render").json())
+        return output(*args)
+
+    monkeypatch.setattr(api.context.storage, "output", slow)
+    for path in ("result", "audio", "files/mp3"):
+        rendered.clear()
+        assert api.get(f"{base}/{path}").status_code == 200, path
+        assert rendered
+
+
 def test_stop_and_start(settings, pipeline, audio, gate, api_class):
     with api_class(create_app(settings, pipeline), audio) as api:
         profile = api.make_profile()
