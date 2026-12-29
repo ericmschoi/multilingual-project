@@ -66,9 +66,9 @@ class Storage:
             shutil.move(self.job(project_id) / name, folder / f"dub.{kind}")
         return {kind: f"dub.{kind}" for kind in files}
 
-    def drop_old_outputs(self, project_id: str, lang: str, keep: str) -> None:
+    def drop_old_outputs(self, project_id: str, lang: str, keep: set[str | None]) -> None:
         for folder in self.output(project_id, lang).iterdir():
-            if folder.name != keep:
+            if folder.name not in keep:
                 remove(folder)
 
 

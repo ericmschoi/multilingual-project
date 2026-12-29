@@ -255,6 +255,7 @@ def get_segment_source_audio(project_id: str, segment_id: int, ctx: Ctx) -> File
         project = _get(db, m.Project, project_id, "project")
     if not project.analyzed:
         raise _not_ready("recording")
+    _check_segment_id(segment_id)
     return _audio(inside(ctx.storage.job(project_id), f"refs/{segment_id}.wav", "segment"))
 
 
@@ -443,8 +444,15 @@ def _ready_language(db: Session, project_id: str, lang: Lang) -> m.ProjectLangua
     return row
 
 
+def _check_segment_id(segment_id: int) -> None:
+    """Numbers too large for the database or for a file name cannot be looked up."""
+    if not 0 <= segment_id < 2**31:
+        raise not_found("segment")
+
+
 def _segment(db: Session, project_id: str, lang: Lang, segment_id: int) -> m.Segment:
     _ready_language(db, project_id, lang)
+    _check_segment_id(segment_id)
     return _get(db, m.Segment, (project_id, lang.value, segment_id), "segment")
 
 

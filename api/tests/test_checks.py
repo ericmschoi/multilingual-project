@@ -197,6 +197,13 @@ def test_segment_requests_are_checked(api, profile):
     ja = f"/api/projects/{project['id']}/languages/ja/render"
     assert error(api.post(ja)) == (404, "not_found")
 
+    for number in (-1, 2**63, int("9" * 300)):
+        wrong = f"{base}/segments/{number}"
+        assert error(api.patch(wrong, json={"text": "x"})) == (404, "not_found")
+        assert error(api.post(f"{wrong}/regenerate")) == (404, "not_found")
+        source = f"/api/projects/{project['id']}/segments/{number}/source"
+        assert error(api.get(source)) == (404, "not_found")
+
     original = api.get(f"{base}/segments").json()[0]
     assert api.patch(segment, json={"text": "Other"}).json()["stale"]
     undone = api.patch(segment, json={"text": original["translation"]["text"]}).json()

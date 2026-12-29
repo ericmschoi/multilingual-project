@@ -13,6 +13,8 @@ from scipy.signal import fftconvolve, firwin2, welch
 from .types import DubError
 
 RATE = 48000
+# Audio may start later than the picture or have gaps. Fill both with silence to stay in sync.
+IN_SYNC = ("-af", "aresample=async=1:first_pts=0")
 
 
 def run_ffmpeg(*args: str | Path, stdin: bytes | None = None) -> bytes:
@@ -41,7 +43,8 @@ def load_media(path: Path) -> np.ndarray:
     if probe.returncode != 0 or not channels.isdigit():
         raise DubError("bad_audio", "The file has no readable audio track.")
     n = min(int(channels), 2)
-    raw = run_ffmpeg("-i", path, "-map", "0:a:0", "-ac", n, "-ar", RATE, "-f", "f32le", "-")
+    form = ("-ac", n, "-ar", RATE, "-f", "f32le", "-")
+    raw = run_ffmpeg("-i", path, "-map", "0:a:0", *IN_SYNC, *form)
     audio = np.frombuffer(raw, dtype=np.float32).reshape(-1, n).T.copy()
     if audio.shape[1] == 0:
         raise DubError("bad_audio", "The audio track is empty.")
