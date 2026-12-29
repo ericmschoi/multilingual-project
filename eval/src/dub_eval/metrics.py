@@ -90,7 +90,9 @@ def error_rate(expected: str, heard: str, lang: str) -> float | None:
 def signal_metrics(
     source: np.ndarray, source_sr: int, result: np.ndarray, result_sr: int
 ) -> SegmentMetrics:
-    """All metrics that need no model."""
+    """All metrics that need no model. Audio is mono float; other input raises ValueError."""
+    sig.check_audio(source)
+    sig.check_audio(result)
     f_src, f_out = sig.f0_track(source, source_sr), sig.f0_track(result, result_sr)
 
     def shape(f0: np.ndarray) -> np.ndarray | None:
@@ -102,22 +104,23 @@ def signal_metrics(
         if len(on) < 10:
             return None
         db = sig.rms_db(x, sr)[on[0] : on[-1] + 1]
-        smooth = np.convolve(np.maximum(db, db.max() - 40), np.ones(15) / 15, mode="same")
+        padded = np.pad(np.maximum(db, db.max() - 40), 7, mode="edge")
+        smooth = np.convolve(padded, np.ones(15) / 15, mode="valid")
         return sig.contour(smooth)
 
     r_src, r_out = pitch_range(f_src), pitch_range(f_out)
     l_src, l_out = sig.lufs(source, source_sr), sig.lufs(result, result_sr)
     s_src, s_out = sig.ltas(source, source_sr), sig.ltas(result, result_sr)
-    silent = not len(result) or np.max(np.abs(result)) < 1e-4
+    spoken = sig.active(source, source_sr).any() and sig.active(result, result_sr).any()
     return SegmentMetrics(
         ltas_distance_db=None
         if s_src is None or s_out is None
         else float(np.sqrt(np.mean((s_src - s_out) ** 2))),
         f0_correlation=correlation(shape(f_src), shape(f_out)),
         loudness_correlation=correlation(level(source, source_sr), level(result, result_sr)),
-        pause_match=None
-        if silent
-        else pause_match(pauses(source, source_sr), pauses(result, result_sr)),
+        pause_match=pause_match(pauses(source, source_sr), pauses(result, result_sr))
+        if spoken
+        else None,
         pitch_range_ratio=r_out / r_src if r_src and r_out else None,
         loudness_diff_lu=None if l_src is None or l_out is None else l_out - l_src,
         duration_ratio=(len(result) / result_sr) / (len(source) / source_sr)
@@ -127,8 +130,8 @@ def signal_metrics(
 
 
 def _unit(value: float | None, bad: float, good: float) -> float:
-    """Map a metric to 0..1; a missing value scores 0."""
-    if value is None:
+    """Map a metric to 0..1; a missing or non-finite value scores 0."""
+    if value is None or not np.isfinite(value):
         return 0.0
     return float(np.clip((value - bad) / (good - bad), 0, 1))
 
@@ -155,7 +158,7 @@ def mean_metrics(items: list[SegmentMetrics]) -> SegmentMetrics:
     """Average each metric over the segments where it was measured."""
     out = {}
     for name in SegmentMetrics.model_fields:
-        values = [getattr(i, name) for i in items if getattr(i, name) is not None]
+        values = [v for i in items if (v := getattr(i, name)) is not None and np.isfinite(v)]
         if name == "loudness_diff_lu":
             values = [abs(v) for v in values]
         out[name] = float(np.mean(values)) if values else None
