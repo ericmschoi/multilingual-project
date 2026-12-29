@@ -38,35 +38,44 @@ def references() -> list[dict]:
     return cases
 
 
-def synth(engine_name: str) -> None:
+def synth(engine_name: str, accent: str) -> None:
     from dub.engines import tts
-    from dub.types import Lang
+    from dub.types import Accent, Lang
 
-    engine, folder, timing = getattr(tts, engine_name)(), WORK / engine_name, {}
+    label = engine_name if accent == "native" else f"{engine_name}+{accent}"
+    engine, folder, timing = getattr(tts, engine_name)(), WORK / label, {}
     folder.mkdir(parents=True, exist_ok=True)
     for case in references():
         for lang in LANGS:
             start = time.perf_counter()
             audio = engine.synthesize(
-                case[lang], Lang(lang), case["reference"], case["reference_text"], seed=1
+                case[lang],
+                Lang(lang),
+                case["reference"],
+                case["reference_text"],
+                seed=1,
+                accent=Accent(accent),
             )
             name = f"{case['speaker']}_{case['segment']}_{lang}"
             timing[name] = time.perf_counter() - start
             sf.write(folder / f"{name}.wav", audio, engine.sample_rate)
-            print(engine_name, name, f"{timing[name]:.1f}s", flush=True)
+            print(label, name, f"{timing[name]:.1f}s", flush=True)
     (folder / "timing.json").write_text(json.dumps(timing))
 
 
-def score(out: Path) -> None:
+def score(out: Path, only: list[str]) -> None:
     from dub.engines.judge import Judge
     from dub.engines.speech import WhisperMLX
 
-    judge, asr, cases, report = Judge(), WhisperMLX(), references(), {}
+    judge, asr, cases = Judge(), WhisperMLX(), references()
+    report = json.loads(out.read_text()) if only and out.exists() else {}
     profile = {}
     for speaker in {c["speaker"] for c in cases}:
         audio, sr = sf.read(ROOT / f"data/public/spk{speaker}/profile.wav", dtype="float32")
         profile[speaker] = judge.embed(audio, sr)
     for folder in sorted(p.parent for p in WORK.glob("*/timing.json")):
+        if only and folder.name not in only:
+            continue
         timing = json.loads((folder / "timing.json").read_text())
         rows: dict[str, list[SegmentMetrics]] = {lang: [] for lang in LANGS}
         speed: dict[str, list[float]] = {lang: [] for lang in LANGS}
@@ -106,7 +115,14 @@ def score(out: Path) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("synth").add_argument("engine")
-    commands.add_parser("score").add_argument("--out", type=Path, required=True)
+    one = commands.add_parser("synth")
+    one.add_argument("engine")
+    one.add_argument("--accent", default="native")
+    two = commands.add_parser("score")
+    two.add_argument("--out", type=Path, required=True)
+    two.add_argument("only", nargs="*", help="Update only these result folders")
     args = parser.parse_args()
-    synth(args.engine) if args.command == "synth" else score(args.out)
+    if args.command == "synth":
+        synth(args.engine, args.accent)
+    else:
+        score(args.out, args.only)
