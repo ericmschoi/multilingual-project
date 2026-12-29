@@ -142,6 +142,9 @@ def find_nonverbal(
                 if voiced < 0.3 and peak < speech - 8 and t1 - t0 <= 1.2:
                     found.append(NonVerbal(kind="breath", start=round(t0, 3), end=round(t1, 3)))
                 elif voiced >= 0.3 and t1 - t0 >= 0.3 and peak > speech - 25:
+                    spoken = sum(max(0.0, min(t1, d) - max(t0, c)) for c, d in spans)
+                    if t1 - t0 > 0.8 and spoken > 0.5 * (t1 - t0):
+                        continue  # likely Korean speech that the transcriber missed
                     found.append(NonVerbal(kind="laugh", start=round(t0, 3), end=round(t1, 3)))
     return sorted(found, key=lambda n: n.start)
 
@@ -166,11 +169,14 @@ def analyze_voice(
 ) -> Analysis:
     segments: list[Segment] = []
     total = len(voice) / RATE
-    for group in split_sentences(words):
+    groups = split_sentences(words)
+    for group, following in zip(groups, [*groups[1:], None], strict=True):
         text = "".join(w.text for w in group).strip()
         start, end = snap(group[0].start, group[-1].end, spans)
         if segments:
             start = max(start, segments[-1].end)
+        if following:
+            end = min(end, max(group[-1].end, following[0].start))
         end = min(end, total)  # the transcriber can place words after the end
         if not text or end - start < 0.15:
             continue

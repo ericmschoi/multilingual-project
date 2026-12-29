@@ -2,11 +2,18 @@ import numpy as np
 import pytest
 from dub import audio as au
 from dub.analysis import analyze_voice, find_nonverbal, mark_emphasis, snap, split_sentences
-from dub.engines.translate import max_units, parse, right_language, spoken_seconds
+from dub.engines.translate import (
+    keeps_currency,
+    max_units,
+    parse,
+    right_language,
+    spoken_seconds,
+)
 from dub.pipeline import srt
 from dub.testing import tone
 from dub.types import Lang, Segment, Word
 from dub_eval import signal as sig
+from scipy.signal import butter, sosfilt
 
 SR = au.RATE
 
@@ -51,6 +58,21 @@ def test_breath_between_sentences_is_found():
     assert found[0].start == pytest.approx(3.4, abs=0.05)
 
 
+def test_missed_speech_is_not_kept_as_a_laugh():
+    x = np.concatenate([tone(2, SR), np.zeros(SR), tone(2, SR), np.zeros(SR), tone(2, SR)])
+    x = (x + np.random.default_rng(0).normal(scale=1e-4, size=len(x))).astype(np.float32)
+    segments = [Segment(id=i, start=a, end=a + 2, text="네") for i, a in enumerate((0, 6))]
+    assert [n.kind for n in find_nonverbal(x, segments, [(0, 2), (6, 8)])] == ["laugh"]
+    assert find_nonverbal(x, segments, [(0, 2), (3, 5), (6, 8)]) == []
+
+
+def test_sentence_ends_where_the_next_one_starts():
+    x = tone(4, SR)
+    w = words(("네.", 0, 2.0), (" 좋아요.", 2.0, 4.0))
+    found = analyze_voice(x, np.zeros_like(x), w, [(0, 4)], None).segments
+    assert [(s.start, s.end) for s in found] == [(0, 2), (2, 4)]
+
+
 def test_louder_word_is_emphasized():
     x = tone(4, SR, gain=0.05)
     x[2 * SR : 3 * SR] *= 4
@@ -76,6 +98,17 @@ def test_eq_moves_spectrum_toward_reference():
     assert np.abs(sig.ltas(dull, SR) - sig.ltas(reference, SR)).mean() < 0.7 * before
 
 
+def test_eq_keeps_a_phone_call_narrow():
+    rng = np.random.default_rng(1)
+    wide = rng.normal(scale=0.1, size=4 * SR).astype(np.float32)
+    phone = sosfilt(butter(8, 3400, fs=SR, output="sos"), wide).astype(np.float32)
+
+    def high(x):
+        return (sosfilt(butter(8, 4500, "high", fs=SR, output="sos"), x) ** 2).mean()
+
+    assert high(au.match_eq(wide, phone)) < high(wide) / 100
+
+
 def test_limit_never_clips():
     assert np.abs(au.limit(np.linspace(-5, 5, 1000))).max() <= 0.97
 
@@ -98,6 +131,27 @@ def test_wrong_language_is_rejected():
     assert not right_language("今天真是个好日子啊", Lang.JA)
     assert not right_language("Hey, something funny happened yesterday.", Lang.FR)
     assert right_language("Merci !", Lang.FR)
+    assert right_language("Merci beaucoup mon ami.", Lang.FR)
+    assert right_language("Venez nous voir demain matin.", Lang.FR)
+    assert right_language("OK!", Lang.JA) and right_language("OK!", Lang.ZH)
+    assert not right_language("I went to a cafe.", Lang.JA)
+
+
+def test_reply_with_odd_ids():
+    reply = '[{"id": "1", "text": "Yes."}, {"id": [2], "text": "No."}, {"id": 9, "text": "So."}]'
+    assert parse(reply, {1, 2}, Lang.EN) == {1: {"id": "1", "text": "Yes."}}
+
+
+def test_won_does_not_become_another_currency():
+    korean = "55건을 수임 14억여 원을 벌어들인 것으로 나타났다."
+    assert keeps_currency(korean, "It earned about 1.4 billion won.", Lang.EN)
+    assert keeps_currency(korean, "十四億ウォンを稼いだ。", Lang.JA)
+    assert keeps_currency(korean, "获利约十四亿韩元。", Lang.ZH)
+    assert not keeps_currency(korean, "It earned about 1.4 billion yen.", Lang.EN)
+    assert not keeps_currency(korean, "十四億円を稼いだ。", Lang.JA)
+    assert not keeps_currency(korean, "获利约十四亿元。", Lang.ZH)
+    assert not keeps_currency(korean, "Environ 1,4 milliard d'euros.", Lang.FR)
+    assert keeps_currency("병원 원장이 100 달러를 냈다.", "He paid 100 dollars.", Lang.EN)
 
 
 def test_length_budget():

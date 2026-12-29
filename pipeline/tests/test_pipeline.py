@@ -6,7 +6,7 @@ import pytest
 import soundfile as sf
 from dub import audio as au
 from dub.engines import base
-from dub.pipeline import write_text
+from dub.pipeline import _Attempt, write_text
 from dub.testing import FakeTTS
 from dub.types import Accent, DubError, Lang, Translation
 
@@ -102,6 +102,31 @@ def test_other_voice_late_in_a_long_file_is_blocked(pipeline, tmp_path, profile_
     with pytest.raises(DubError) as e:
         pipeline.analyze(tmp_path / "late.wav", tmp_path / "job", profile_dir)
     assert e.value.code == "voice_mismatch"
+
+
+def test_other_voice_in_part_of_a_file_is_not_cloned(pipeline, tmp_path, profile_dir):
+    own, other = conftest_speech(sentences=9), conftest_speech(hz=300, sentences=3)
+    sf.write(tmp_path / "mixed.wav", np.concatenate([own, other]), SR)
+    found = pipeline.analyze(tmp_path / "mixed.wav", tmp_path / "job", profile_dir)
+    border = len(own) / SR
+    assert all(s.reference_ok == (s.end < border) for s in found.segments)
+    assert any(s.start > border for s in found.segments)
+
+
+def test_a_take_that_fits_beats_a_longer_one(pipeline, job, profile_dir):
+    segment = pipeline._load_analysis(job).segments[0]
+    clip = au.read_wav(pipeline._reference(job, segment.id))
+    tries = [_Attempt(segment, 1, clip, 1.5, False), _Attempt(segment, 2, clip, 0.9, False)]
+    profile = pipeline.load_profile(profile_dir)
+    scored = pipeline._score(segment, Translation(text="Hi."), tries, job, profile, Lang.EN)
+    assert scored.chosen.seed == 2
+
+
+def test_speech_cut_by_the_end_of_the_file_fades_out(pipeline, job, profile_dir):
+    pipeline._engines["tts"] = FakeTTS(seconds_per_character=0.5)
+    pipeline.dub(job, profile_dir, Lang.EN)
+    voice = au.read_wav(job / "en" / "voice.wav")
+    assert np.abs(voice[-SR // 1000 :]).max() < 0.02 < np.abs(voice[-SR // 2 :]).max()
 
 
 def test_length_limits(pipeline, tmp_path, media):

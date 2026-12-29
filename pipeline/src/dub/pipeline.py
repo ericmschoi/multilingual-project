@@ -206,6 +206,7 @@ class Pipeline:
         analysis = analyze_voice(voice, background[0], words, spans, profile)
         if not analysis.segments:
             raise DubError("no_speech", "No Korean speech was recognized in the file.")
+        self._protect_other_voices(voice, analysis, profile)
         job_dir.mkdir(parents=True, exist_ok=True)
         au.write_wav(job_dir / "voice.wav", voice)
         au.write_wav(job_dir / "background.wav", background)
@@ -225,6 +226,7 @@ class Pipeline:
         Long files are sampled from start to end, so a second speaker cannot hide after the start.
         """
         judge, target = self._engine("judge"), np.array(profile.embedding)
+        limit = self.settings.voice_match_threshold
         speech = np.concatenate([au.cut(voice, a, b) for a, b in spans])
         if len(speech) > 60 * RATE:
             starts = np.linspace(0, len(speech) - 5 * RATE, 12).astype(int)
@@ -236,14 +238,24 @@ class Pipeline:
         other = total = 0.0
         for a, b in long:
             total += b - a
-            if float(judge.embed(au.cut(voice, a, b), RATE) @ target) < 0.25:
+            if float(judge.embed(au.cut(voice, a, b), RATE) @ target) < limit:
                 other += b - a
-        if overall < self.settings.voice_match_threshold or (total and other / total > 0.3):
+        if overall < limit or (total and other / total > 0.3):
             raise DubError(
                 "voice_mismatch",
                 "The voice in this file does not match your voice profile. "
                 "You can only dub your own voice.",
             )
+
+    def _protect_other_voices(
+        self, voice: np.ndarray, analysis: Analysis, profile: VoiceProfile
+    ) -> None:
+        """Never use a sentence spoken by someone else as a voice reference."""
+        judge, target = self._engine("judge"), np.array(profile.embedding)
+        for s in analysis.segments:
+            if s.reference_ok:
+                likeness = float(judge.embed(au.cut(voice, s.start, s.end), RATE) @ target)
+                s.reference_ok = likeness >= self.settings.voice_match_threshold
 
     @staticmethod
     def _reference(job_dir: Path, segment_id: int) -> Path:
@@ -408,7 +420,8 @@ class Pipeline:
         if ratio > 1.0:
             clip = au.stretch(clip, min(ratio, self.settings.max_stretch))
         clip = au.match_eq(clip, source, self.settings.eq_amount)
-        clip = au.match_loudness(clip, s.prosody.lufs)
+        level = profile.lufs if s.prosody.lufs is None else s.prosody.lufs
+        clip = au.match_loudness(clip, level)
         return au.fade(clip), ratio / self.settings.max_stretch
 
     def _score(
@@ -441,7 +454,8 @@ class Pipeline:
                     file=file,
                     seed=t.seed,
                     duration=round(len(t.audio) / RATE, 3),
-                    score=metrics.candidate_score(m),
+                    # A take that is too long runs into the next sentence, so it loses points.
+                    score=round(metrics.candidate_score(m) / max(1.0, t.overflow) ** 2, 4),
                     metrics=m,
                     voice_converted=t.converted,
                 )
@@ -479,7 +493,11 @@ class Pipeline:
             clip = au.read_wav(job_dir / chosen.file)
             start = max(s.start, cursor + 0.06 if placed else 0.0)
             at = int(start * RATE)
-            clip = clip[: max(0, len(track) - at)]
+            room = max(0, len(track) - at)
+            if len(clip) > room:
+                clip = clip[:room].copy()
+                tail = min(len(clip), int(0.05 * RATE))
+                clip[len(clip) - tail :] *= np.linspace(1, 0, tail, dtype=np.float32)
             track[at : at + len(clip)] += clip
             cursor = start + len(clip) / RATE
             placed.append((start, cursor, by_id[s.id].translation.text))

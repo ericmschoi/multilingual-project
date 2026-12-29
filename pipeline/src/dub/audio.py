@@ -176,7 +176,8 @@ def match_eq(audio: np.ndarray, reference: np.ndarray, amount: float = 0.7) -> n
     """Move the average spectrum toward the reference recording.
 
     Below 7.6 kHz the change is at most 6 dB. Above it, up to 30 dB may be removed so that a
-    band-limited microphone still sounds band-limited.
+    band-limited microphone still sounds band-limited. The same goes for bands above 3.4 kHz that
+    the reference hardly contains, as in a phone call.
     """
     have, want = _bands(audio), _bands(reference)
     if have is None or want is None:
@@ -185,7 +186,7 @@ def match_eq(audio: np.ndarray, reference: np.ndarray, amount: float = 0.7) -> n
     voice = (centers > 150) & (centers < 5000)
     diff = (want - want[voice].mean()) - (have - have[voice].mean())
     diff = np.convolve(np.pad(diff, 1, mode="edge"), [0.25, 0.5, 0.25], mode="valid")
-    high = centers > 7600
+    high = (centers > 7600) | ((centers > 3400) & (diff < -15))
     gain = np.where(high, np.clip(diff, -30, 3), np.clip(diff * amount, -6, 6))
     freqs = np.concatenate([[0], centers, [RATE / 2]]) / (RATE / 2)
     gains = 10 ** (np.concatenate([[gain[0]], gain, [gain[-1]]]) / 20)

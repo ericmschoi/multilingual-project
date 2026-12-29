@@ -24,7 +24,7 @@ class EngineSpec(BaseModel):
 
 class Settings(BaseModel):
     candidates: int = 3
-    voice_match_threshold: float = 0.45
+    voice_match_threshold: float = 0.5  # docs/decisions/0006
     min_profile_seconds: float = 10.0
     max_input_seconds: float = 1800.0
     max_stretch: float = 1.12

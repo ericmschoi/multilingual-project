@@ -24,6 +24,8 @@ REGISTER = {
     Lang.FR: "casual: tu and spoken French; formal: vous",
 }
 
+WON = {Lang.EN: "won", Lang.JA: "ウォン", Lang.ZH: "韩元", Lang.FR: "wons"}
+
 SYSTEM = """You translate Korean speech into {name} for dubbing. The speaker's own voice will \
 say your {name} text, so write what this person would naturally say in {name}, not a literal \
 translation.
@@ -39,6 +41,8 @@ from "{key}". Use [] if there are none.
 Rules:
 - Aim for target_{units} and never exceed max_{units}. Do not drop information to be shorter \
 than the target.
+- Keep names, numbers, dates and units exact. Money in 원 is South Korean won: write "{won}" and \
+never convert it to another currency.
 - Replace Korean fillers (음, 어, 그러니까) with natural {name} fillers, or drop them.
 - Write numbers as spoken words. Do not use parentheses, notes, markdown or Korean characters.
 - Write Korean names the way {name} readers expect.
@@ -47,14 +51,25 @@ Reply with a JSON array only: [{{"id": 0, "meaning": "...", "{key}": "...", \
 "register": "...", "emphasis": []}}]"""
 
 COMMON = {
-    Lang.EN: set("the a an and is are was to of in it i you that this we for with my have".split()),
-    Lang.FR: set("le la les l un une des et est je j tu vous on ce ça de d du que qu pour".split()),
+    Lang.EN: set(
+        "the a an and is are was were to of in it i you that this we he she they for with my have "
+        "so but not what hey something yes".split()
+    ),
+    Lang.FR: set(
+        "le la les l un une des et est sont je j tu nous vous il elle ils elles ce ça de d du que "
+        "qu qui pour mon ma mes ton ta tes son sa ses avec dans sur ne pas mais très bien merci "
+        "oui non bonjour ici".split()
+    ),
 }
 
 
 def system_prompt(lang: Lang) -> str:
     return SYSTEM.format(
-        name=NAMES[lang], key=line_key(lang), register=REGISTER[lang], units=UNITS[lang]
+        name=NAMES[lang],
+        key=line_key(lang),
+        register=REGISTER[lang],
+        units=UNITS[lang],
+        won=WON[lang],
     )
 
 
@@ -63,15 +78,28 @@ def line_key(lang: Lang) -> str:
     return f"line_in_{NAMES[lang].split()[0].lower()}"
 
 
+def keeps_currency(korean: str, text: str, lang: Lang) -> bool:
+    """False if an amount in won became another currency, which changes the amount."""
+    if not re.search(r"[\d십백천만억조](여|\s)*원(?![가-힣]*(명|생))", korean):
+        return True
+    other = {
+        Lang.EN: r"\b(yen|yuan|dollars?|euros?)\b",
+        Lang.JA: r"円|ドル|ユーロ|人民元",
+        Lang.ZH: r"(?<!韩)元|日元|美元|欧元|人民币",
+        Lang.FR: r"\b(yens?|yuans?|dollars?|euros?)\b",
+    }[lang]
+    return not re.search(other, text, re.IGNORECASE)
+
+
 def right_language(text: str, lang: Lang) -> bool:
     """Reject replies in the wrong language. Short or ambiguous lines pass."""
     if re.search(r"[가-힣]", text):
         return False
     kana, han = re.search(r"[ぁ-ヿ]", text), re.search(r"[一-鿿]", text)
     if lang == Lang.JA:
-        return bool(kana) or (bool(han) and len(text) < 8)
+        return bool(kana) or len(text) < 8
     if lang == Lang.ZH:
-        return bool(han) and not kana
+        return not kana and (bool(han) or len(text) < 8)
     if kana or han:
         return False
     words = re.findall(r"[^\W\d_]+", text.lower())
@@ -120,11 +148,14 @@ def parse(reply: str, wanted: set[int], lang: Lang) -> dict[int, dict]:
                 continue
     good = {}
     for row in rows:
-        if not isinstance(row, dict) or row.get("id") not in wanted:
+        if not isinstance(row, dict) or not re.fullmatch(r"\d+", str(row.get("id"))):
+            continue
+        key = int(row["id"])
+        if key not in wanted:
             continue
         text = str(row.get(line_key(lang)) or row.get("text") or "").replace("*", "").strip()
         if text and right_language(text, lang):
-            good[row["id"]] = {**row, "text": text}
+            good[key] = {**row, "text": text}
     return good
 
 
@@ -173,10 +204,11 @@ class LocalLLM:
                     {"target_language": NAMES[lang], "previous_sentences": before, "items": rows},
                     ensure_ascii=False,
                 )
-                for key, row in parse(
-                    self._ask(system, user, attempt), {s.id for s in part}, lang
-                ).items():
-                    done[key] = _translation(row, lang, budgets[key])
+                korean = {s.id: s.text for s in part}
+                for key, row in parse(self._ask(system, user, attempt), set(korean), lang).items():
+                    # A wrong currency on the last attempt is better than no translation.
+                    if attempt == 2 or keeps_currency(korean[key], row["text"], lang):
+                        done[key] = _translation(row, lang, budgets[key])
         return done
 
     def shorten(self, segment: Segment, current: Translation, lang: Lang) -> Translation:
@@ -192,7 +224,7 @@ class LocalLLM:
         }
         user = f"Make this {NAMES[lang]} line clearly shorter. Keep the main meaning.\n"
         found = parse(self._ask(system, user + json.dumps([row], ensure_ascii=False)), {0}, lang)
-        if 0 not in found:
+        if 0 not in found or not keeps_currency(segment.text, found[0]["text"], lang):
             return current
         new = _translation(found[0], lang, segment.duration)
         return (

@@ -202,7 +202,7 @@ function Edit({
         estimated={Boolean(draft)}
       />
       <div role="group" aria-label="Stressed words" className={styles.length}>
-        <span className="small quiet">Select the words to stress.</span>
+        <span className="small quiet">Mark the stressed words. This is a note for you: the current voice model does not use it.</span>
         <div className={styles.tokens} lang={LANGUAGES[lang].tag}>
           {tokenize(value.text, lang, value.emphasis).map(
             (t, i) =>
