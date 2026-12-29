@@ -4,7 +4,7 @@ import type { Ref } from "react";
 import { apiUrl, call } from "@/api/client";
 import type { Candidate, Job, Lang, Segment } from "@/api/types";
 import type { AbPlayer } from "@/lib/ab-player";
-import { changed, draftKey, setDraft, useDraft, type Draft } from "@/lib/drafts";
+import { changed, draftKey, setDraft, settleDraft, useDraft, type Draft } from "@/lib/drafts";
 import { keepExisting, tokenize, toggleEmphasis } from "@/lib/emphasis";
 import { clock } from "@/lib/format";
 import { isActive } from "@/lib/jobs";
@@ -161,11 +161,13 @@ function Edit({
 
   async function save() {
     if (!draft) return;
-    const body = { text: draft.text, emphasis: keepExisting(draft.emphasis, draft.text) };
-    onSaved(
-      await call("patch", "/api/projects/{project_id}/languages/{lang}/segments/{segment_id}", { path, body }),
-    );
-    setDraft(key, null);
+    const body = { text: draft.text, emphasis: keepExisting(draft.emphasis, draft.text, lang) };
+    const result = await call("patch", "/api/projects/{project_id}/languages/{lang}/segments/{segment_id}", {
+      path,
+      body,
+    });
+    onSaved(result);
+    settleDraft(key, draft, result.translation ?? translation);
   }
   const saving = useAction(save);
   const regenerating = useAction(async () => {
@@ -212,7 +214,7 @@ function Edit({
                   onClick={() =>
                     edit({
                       text: value.text,
-                      emphasis: toggleEmphasis(keepExisting(value.emphasis, value.text), t.text, t.stressed),
+                      emphasis: toggleEmphasis(keepExisting(value.emphasis, value.text, lang), t.text, t.stressed, lang),
                     })
                   }
                 >

@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useSWRConfig } from "swr";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { call } from "@/api/client";
 import { useLimits, useProfiles } from "@/api/hooks";
 import type { Accent, Lang, Limits } from "@/api/types";
@@ -9,6 +10,7 @@ import { checkFile, readSeconds } from "@/lib/files";
 import { duration, fileSize } from "@/lib/format";
 import { LANGS, LANGUAGES } from "@/lib/languages";
 import { useAction } from "@/lib/use-action";
+import { useLeaveWarning } from "@/lib/use-leave-warning";
 import { Icon } from "./icon";
 import { Button, LinkButton, Loading, Notice, Problem } from "./ui";
 import page from "./page.module.css";
@@ -108,6 +110,16 @@ function Form({
   const [langs, setLangs] = useState<Lang[]>([]);
   const [accent, setAccent] = useState<Accent>("native");
   const [asked, setAsked] = useState(false);
+  // The button stays off until the project page opens; a second press would dub the file twice.
+  const [sent, setSent] = useState(false);
+  const { mutate } = useSWRConfig();
+  const here = useRef(false);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
 
   // A link can name the voice. Read it after hydration, since the page is prerendered.
   useEffect(() => {
@@ -124,13 +136,19 @@ function Form({
     body.append("profile_id", voice.id);
     body.append("accent", accent);
     const project = await call("post", "/api/projects", { body });
+    void mutate((key) => Array.isArray(key) && key[0] === "/api/projects");
+    // Do not pull the user back from another page.
+    if (!here.current) return;
+    setSent(true);
     router.push(`/projects/${project.id}`);
   });
+  const sending = create.busy || sent;
+  useLeaveWarning(create.busy);
 
   function submit(event: FormEvent) {
     event.preventDefault();
     setAsked(true);
-    if (media && langs.length) void create.start();
+    if (media && langs.length && !sending) void create.start();
   }
 
   return (
@@ -204,8 +222,8 @@ function Form({
 
       {create.error !== undefined && <Problem error={create.error} />}
       <div>
-        <Button type="submit" look="primary" disabled={create.busy}>
-          {create.busy ? "Sending the recording" : "Start dubbing"}
+        <Button type="submit" look="primary" disabled={sending}>
+          {sending ? "Sending the recording" : "Start dubbing"}
         </Button>
       </div>
     </form>

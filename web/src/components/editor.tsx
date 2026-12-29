@@ -7,6 +7,7 @@ import type { Job, Lang, Project, Segment } from "@/api/types";
 import { sentenceAt } from "@/lib/ab-player";
 import { plural } from "@/lib/format";
 import { isActive, latestJob } from "@/lib/jobs";
+import { shortcutKey } from "@/lib/keys";
 import { LANGUAGES } from "@/lib/languages";
 import { melodyScale } from "@/lib/melody";
 import { useStored } from "@/lib/stored";
@@ -139,7 +140,7 @@ function Editor({
         requestAnimationFrame(() => rows.current.get(index)?.querySelector("textarea")?.focus());
       },
     };
-    const run = actions[event.key.toLowerCase()];
+    const run = actions[shortcutKey(event)];
     if (!run) return;
     event.preventDefault();
     run();

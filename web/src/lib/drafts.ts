@@ -29,6 +29,12 @@ export function setDraft(key: string, draft: Draft | null): void {
   listeners.forEach((run) => run());
 }
 
+/** After `sent` was saved, keep only what was typed since then. */
+export function settleDraft(key: string, sent: Draft, saved: NonNullable<Segment["translation"]>): void {
+  const now = drafts[key];
+  setDraft(key, now && now !== sent ? changed(now, saved) : null);
+}
+
 /** Only the sentence with this key renders when its draft changes. */
 export function useDraft(key: string): Draft | undefined {
   const read = () => drafts[key];

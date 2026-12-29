@@ -26,12 +26,24 @@ describe("tokenize", () => {
     const marked = words("a really good day", "en", ["really good"]).filter((t) => t.stressed);
     expect(marked.map((t) => t.text)).toEqual(["really", "good"]);
   });
+  it.each([
+    ["Today is a great day at a park.", "en", "a", ["a", "a"]],
+    ["This is his.", "en", "is", ["is"]],
+    ["Il est jusqu'ici.", "fr", "ici", ["jusqu'ici"]],
+    ["今天的天气好。", "zh", "天气", ["天气"]],
+  ] as const)("marks in “%s” (%s) only the word %s", (text, lang, stress, marked) => {
+    expect(words(text, lang, [stress]).filter((t) => t.stressed).map((t) => t.text)).toEqual(marked);
+  });
 });
 
 describe("toggleEmphasis", () => {
-  it("adds a word", () => expect(toggleEmphasis(["a"], "good", false)).toEqual(["a", "good"]));
+  it("adds a word", () => expect(toggleEmphasis(["a"], "good", false, "en")).toEqual(["a", "good"]));
   it("removes the phrase that contains the word", () =>
-    expect(toggleEmphasis(["really good", "day"], "good", true)).toEqual(["day"]));
+    expect(toggleEmphasis(["really good", "day"], "good", true, "en")).toEqual(["day"]));
   it("drops words that were edited away", () =>
-    expect(keepExisting(["good", "day"], "a good time")).toEqual(["good"]));
+    expect(keepExisting(["good", "day"], "a good time", "en")).toEqual(["good"]));
+  it("does not find a deleted word inside another one", () =>
+    expect(keepExisting(["a", "day"], "good day", "en")).toEqual(["day"]));
+  it("keeps a similar word when one is removed", () =>
+    expect(toggleEmphasis(["today", "day"], "today", true, "en")).toEqual(["day"]));
 });

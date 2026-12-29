@@ -2,7 +2,7 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
-import { useJobs, useRefreshWhenJobsEnd, useSegments } from "./hooks";
+import { useHealth, useJobs, useRefreshWhenJobsEnd, useSegments } from "./hooks";
 
 const wrapper = ({ children }: { children: ReactNode }) => (
   <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>{children}</SWRConfig>
@@ -52,4 +52,28 @@ it("polls jobs until they end, then reloads the sentences once", async () => {
   const before = calls.length;
   await wait(10_000);
   expect(calls.length).toBe(before);
+});
+
+it("comes back within seconds after a long outage", async () => {
+  let up = false;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => {
+      if (!up) throw new TypeError("Failed to fetch");
+      return Response.json({ status: "ok", ffmpeg: true });
+    }),
+  );
+  const { result } = renderHook(
+    () => {
+      const { data, error } = useHealth();
+      return { data, error };
+    },
+    { wrapper },
+  );
+  await wait(5 * 60_000);
+  expect(result.current.error).toBeDefined();
+  up = true;
+  await wait(2500);
+  expect(result.current.data?.status).toBe("ok");
+  expect(result.current.error).toBeUndefined();
 });

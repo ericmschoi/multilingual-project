@@ -152,6 +152,12 @@ test("works with single keys, which can be turned off", async ({ page }) => {
   await expect(sentence(page, 2)).toHaveAttribute("data-current", "true");
   await page.keyboard.press("o");
   await expect(page.getByRole("radio", { name: "Original" })).toBeChecked();
+  // With the Korean input source on, the O key reports “ㅐ”.
+  const hangul = { key: "ㅐ", code: "KeyO", bubbles: true };
+  await page.locator("body").dispatchEvent("keydown", hangul);
+  await expect(page.getByRole("radio", { name: "Dub" })).toBeChecked();
+  await page.locator("body").dispatchEvent("keydown", hangul);
+  await expect(page.getByRole("radio", { name: "Original" })).toBeChecked();
   await page.keyboard.press("Space");
   await expect(player(page).getByRole("button", { name: "Pause" })).toBeVisible();
   await page.keyboard.press("Space");

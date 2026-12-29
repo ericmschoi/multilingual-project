@@ -6,6 +6,8 @@ import { finishedKey, pollDelay } from "@/lib/jobs";
 import { ApiError, call, type GetInput, type GetPath, type GetReply } from "./client";
 import type { Job, Lang } from "./types";
 
+const RETRY_MS = 2000;
+
 function useGet<P extends GetPath>(
   path: P,
   input: GetInput<P> | null,
@@ -16,7 +18,10 @@ function useGet<P extends GetPath>(
     input && [path, input],
     () => call("get" as never, path, input as never) as Promise<GetReply<P>>,
     {
-      errorRetryInterval: 2000,
+      // SWR waits longer after each failure, up to minutes. The service is local, so keep asking.
+      onErrorRetry: (_error, _key, _config, revalidate, options) => {
+        setTimeout(() => void revalidate(options), RETRY_MS);
+      },
       shouldRetryOnError: (e) => e.status !== 404,
       refreshInterval: (data) => (data !== undefined && poll ? poll(data) : 0),
       ...options,

@@ -7,6 +7,8 @@ import type { Limits, Profile } from "@/api/types";
 import { duration, percent } from "@/lib/format";
 import { jobStep } from "@/lib/jobs";
 import { useAction } from "@/lib/use-action";
+import { useLeaveWarning } from "@/lib/use-leave-warning";
+import { resetVoiceForm, updateVoiceForm, useVoiceForm } from "@/lib/voice-form";
 import { Clip } from "./clip";
 import { Recorder, TakeRow, useTakeUrls, type Take } from "./recorder";
 import { Button, ConfirmDelete, IconButton, LinkButton, Loading, Notice, Problem, ProgressBar } from "./ui";
@@ -15,8 +17,8 @@ import styles from "./voices.module.css";
 
 export function Voices() {
   const profiles = useProfiles();
-  // The profile that was made on this visit; its result is shown next to the form.
-  const [madeId, setMadeId] = useState<string | null>(null);
+  // The profile that was made from the form; its result is shown in its place.
+  const { madeId } = useVoiceForm();
   const made = profiles.data?.find((p) => p.id === madeId);
   return (
     <>
@@ -29,10 +31,9 @@ export function Voices() {
           <NewVoice
             made={made}
             onMade={(p) => {
-              setMadeId(p.id);
+              updateVoiceForm(() => ({ madeId: p.id }));
               void profiles.mutate((list = []) => [p, ...list]);
             }}
-            onReset={() => setMadeId(null)}
           />
         </section>
         <section className={page.stack} aria-labelledby="your-voices">
@@ -61,16 +62,15 @@ export function Voices() {
 function NewVoice({
   made,
   onMade,
-  onReset,
 }: {
   made: Profile | undefined;
   onMade: (p: Profile) => void;
-  onReset: () => void;
 }) {
   const consent = useConsent();
   const limits = useLimits();
-  const [statement, setStatement] = useState<Take | null>(null);
-  const [voice, setVoice] = useState<Take[]>([]);
+  const { statement, voice } = useVoiceForm();
+  const setStatement = (take: Take | null) => updateVoiceForm(() => ({ statement: take }));
+  const setVoice = (next: (list: Take[]) => Take[]) => updateVoiceForm((form) => ({ voice: next(form.voice) }));
   const [name, setName] = useState("My voice");
   const [asked, setAsked] = useState(false);
   useTakeUrls(statement ? [statement, ...voice] : voice);
@@ -83,15 +83,16 @@ function NewVoice({
     onMade(await call("post", "/api/profiles", { body }));
   });
 
-  if (made && made.status !== "failed") {
+  const finished = made && made.status !== "failed";
+  useLeaveWarning(!finished && (statement !== null || voice.length > 0));
+
+  if (finished) {
     return (
       <Made
         profile={made}
         onAnother={() => {
-          setStatement(null);
-          setVoice([]);
           setAsked(false);
-          onReset();
+          resetVoiceForm();
         }}
       />
     );

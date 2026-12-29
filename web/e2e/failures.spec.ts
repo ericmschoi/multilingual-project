@@ -92,6 +92,77 @@ test("a canceled dub can be started again", async ({ page }) => {
   await expect(page.getByRole("link", { name: /^Edit/ }).last()).toBeVisible();
 });
 
+test("a recording is dubbed once, and leaving during the upload is respected", async ({ page, request }) => {
+  const count = async () => ((await (await request.get("http://127.0.0.1:8100/api/projects")).json()) as []).length;
+  const before = await count();
+  // Slow down the next page: the form stays visible after the API has answered.
+  await page.route(/\/projects\/\w+\?_rsc/, async (route) => {
+    await new Promise((done) => setTimeout(done, 1000));
+    await route.continue();
+  });
+  await page.goto("/new");
+  await page.getByLabel(/Drop a file here/).setInputFiles(recording("input.wav"));
+  await page.getByRole("checkbox", { name: "English" }).check();
+  const answered = page.waitForResponse((r) => r.url().endsWith("/api/projects") && r.request().method() === "POST");
+  await page.getByRole("button", { name: "Start dubbing" }).click();
+  await answered;
+  await expect(page.getByRole("button", { name: "Sending the recording" })).toBeDisabled();
+  await expect(page).toHaveURL(/\/projects\/\w+/);
+  expect(await count()).toBe(before + 1);
+
+  await page.route("**/api/projects", async (route) => {
+    if (route.request().method() === "POST") await new Promise((done) => setTimeout(done, 1000));
+    await route.continue();
+  });
+  await page.goto("/new");
+  await page.getByLabel(/Drop a file here/).setInputFiles(recording("input.wav"));
+  await page.getByRole("checkbox", { name: "English" }).check();
+  await page.getByRole("button", { name: "Start dubbing" }).click();
+  await page.getByRole("link", { name: "Projects", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
+  await expect.poll(() => page.getByRole("list", { name: /^Languages of/ }).count()).toBe(before + 2);
+  await expect(page).toHaveURL("/");
+});
+
+test("recordings survive a look at another page, and closing asks first", async ({ page }) => {
+  await page.goto("/voices");
+  await page.getByLabel("Upload a file").setInputFiles(recording("consent.wav"));
+  await page.getByLabel("Upload files").setInputFiles(recording("voice.wav"));
+  await expect(page.getByText("Recording 1", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "New dub", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "New dub" })).toBeVisible();
+  await page.getByRole("link", { name: "Voices", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Play Consent statement" })).toBeVisible();
+  await page.getByRole("button", { name: "Play Recording 1" }).click();
+  await expect(page.getByRole("button", { name: "Pause Recording 1" })).toBeVisible();
+  const asked = page.waitForEvent("dialog");
+  const reload = page.reload();
+  const dialog = await asked;
+  expect(dialog.type()).toBe("beforeunload");
+  await dialog.accept();
+  await reload;
+});
+
+test("text typed while a sentence is being saved is kept", async ({ page }) => {
+  await startDub(page, "input.wav", ["English"]);
+  await page.getByRole("link", { name: "Edit English" }).click();
+  await page.getByRole("button", { name: "Edit sentence 1" }).click();
+  await page.route("**/segments/0", async (route) => {
+    await new Promise((done) => setTimeout(done, 800));
+    await route.continue();
+  });
+  const text = page.getByRole("textbox", { name: "Translation" });
+  await text.fill("Today is good.");
+  const saved = page.waitForResponse((r) => r.request().method() === "PATCH");
+  await page.getByRole("button", { name: "Save only" }).click();
+  await text.press("End");
+  await text.pressSequentially(" Really.");
+  await saved;
+  await expect(page.getByText("Audio has the old text")).toBeVisible();
+  await expect(text).toHaveValue("Today is good. Really.");
+  await expect(page.getByText("Not saved")).toBeVisible();
+});
+
 test("a blocked microphone is explained", async ({ page }) => {
   await page.addInitScript(() => {
     navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("", "NotAllowedError"));
