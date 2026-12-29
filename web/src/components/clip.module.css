@@ -1,0 +1,41 @@
+.clip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s3);
+  min-width: 0;
+}
+
+.button {
+  position: relative;
+  width: var(--touch);
+  height: var(--touch);
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--edge);
+  border-radius: 50%;
+  background: var(--sheet);
+  cursor: pointer;
+}
+
+.button:focus-visible {
+  border-radius: 50%;
+}
+
+.button:hover {
+  border-color: var(--ink);
+}
+
+.button circle {
+  fill: none;
+  stroke: var(--jade);
+  stroke-width: 3;
+}
+
+.button > svg:first-child {
+  position: absolute;
+  inset: -2px;
+  width: calc(100% + 4px);
+  height: calc(100% + 4px);
+  transform: rotate(-90deg);
+}

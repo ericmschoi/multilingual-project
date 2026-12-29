@@ -1,0 +1,61 @@
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3) var(--s5);
+  margin-bottom: var(--s5);
+}
+
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s5);
+  align-content: start;
+}
+
+.tight {
+  display: grid;
+  gap: var(--s2);
+  align-content: start;
+}
+
+.empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--s3);
+  padding: var(--s6) 0;
+  border-top: 1px solid var(--line);
+}
+
+.rows {
+  border-top: 1px solid var(--line);
+}
+
+.rows > li {
+  border-bottom: 1px solid var(--line);
+  padding: var(--s4) 0;
+}
+
+.field {
+  display: grid;
+  gap: var(--s2);
+}
+
+.field > label,
+.field > legend {
+  font-weight: 600;
+}
+
+.input {
+  width: 100%;
+  min-height: var(--touch);
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--sheet);
+}
+
+.input:hover {
+  border-color: var(--ink);
+}

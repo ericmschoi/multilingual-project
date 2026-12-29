@@ -60,11 +60,23 @@ def test_error_rate_uses_characters_for_cjk():
     assert m.error_rate("...", "x", "en") is None
 
 
+def test_error_rate_ignores_number_spelling():
+    assert m.error_rate("fifty-five cases", "55 cases", "en") == 0
+    assert m.error_rate("cinquante-cinq affaires", "55 affaires", "fr") == 0
+    assert m.error_rate("第二段階", "第2段階", "ja") == 0
+    assert m.error_rate("hi", "1" * 400, "en") == 1  # num2words cannot spell this
+
+
 def test_unintelligible_candidate_loses():
     base = dict(speaker_similarity=0.7, mos=4.0, f0_correlation=0.5, pitch_range_ratio=1.0)
     clear = m.candidate_score(SegmentMetrics(**base, error_rate=0.0))
     garbled = m.candidate_score(SegmentMetrics(**base, error_rate=0.8))
     assert clear > 2 * garbled
+
+
+def test_mean_pitch_range_does_not_cancel_out():
+    items = [SegmentMetrics(pitch_range_ratio=r) for r in (0.5, 2.0)]
+    assert m.mean_metrics(items).pitch_range_ratio == pytest.approx(0.5)
 
 
 def test_fit_score_bounds():
@@ -146,10 +158,10 @@ def test_frames_do_not_drift_at_fractional_hops():
 def test_ten_minute_recording_is_measured_quickly():
     sr = 48000
     x = np.tile(voice(10.0, sr=sr), 60)
-    start = time.perf_counter()
+    start = time.process_time()
     assert len(sig.rms_db(x, sr)) == 60000
     assert sig.lufs(x, sr) is not None and sig.ltas(x, sr) is not None
-    assert time.perf_counter() - start < 5
+    assert time.process_time() - start < 5
 
 
 def test_non_finite_metrics_do_not_spread():

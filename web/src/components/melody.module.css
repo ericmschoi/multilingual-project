@@ -1,0 +1,39 @@
+.melody {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.line {
+  stroke: var(--line);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.middle {
+  stroke: var(--edge);
+  stroke-dasharray: 2 4;
+  opacity: 0.8;
+}
+
+.voice {
+  fill: var(--ink);
+}
+
+.stress {
+  fill: var(--jade-wash);
+}
+
+.key {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  max-width: none;
+  font-size: var(--text-s);
+  color: var(--ink-soft);
+}
+
+.key svg {
+  width: 6rem;
+  flex: none;
+}

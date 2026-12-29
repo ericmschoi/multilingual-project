@@ -1,0 +1,131 @@
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: var(--s6) var(--s7);
+  align-items: start;
+}
+
+.steps {
+  display: grid;
+  gap: var(--s6);
+  counter-reset: step;
+}
+
+.step {
+  counter-increment: step;
+  display: grid;
+  gap: var(--s3);
+  padding-left: 3rem;
+  position: relative;
+}
+
+.step > h3 {
+  font-size: var(--text-l);
+}
+
+.step > h3::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: -0.2rem;
+  width: 2rem;
+  height: 2rem;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--edge);
+  border-radius: 50%;
+  font-size: var(--text-m);
+}
+
+.statement {
+  font-size: var(--text-xl);
+  line-height: 1.65;
+  padding: var(--s4) 0;
+  border-block: 1px solid var(--line);
+  max-width: 32ch;
+}
+
+.guide {
+  display: grid;
+  gap: var(--s1);
+  padding-left: 1.1rem;
+  list-style: disc;
+}
+
+.guide li::marker {
+  color: var(--edge);
+}
+
+.takes {
+  border-top: 1px solid var(--line);
+}
+
+.takes > li {
+  border-bottom: 1px solid var(--line);
+  padding: var(--s2) 0;
+}
+
+.missing {
+  color: var(--red);
+  font-weight: 600;
+}
+
+.voice {
+  display: grid;
+  gap: var(--s2);
+}
+
+.voiceHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+
+.voiceName {
+  font-size: var(--text-l);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.demo {
+  display: inline-block;
+  margin-left: var(--s2);
+  padding: 0 var(--s2);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  font-size: var(--text-s);
+  font-weight: 400;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  gap: var(--s2) var(--s4);
+}
+
+.facts dt {
+  font-size: var(--text-s);
+  color: var(--ink-soft);
+}
+
+.facts dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 60rem) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 40rem) {
+  .step {
+    padding-left: 0;
+  }
+
+  .step > h3 {
+    padding-left: 2.75rem;
+  }
+}

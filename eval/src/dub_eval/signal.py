@@ -34,7 +34,7 @@ def f0_track(audio: np.ndarray, sr: int, lo: float = 60.0, hi: float = 500.0) ->
     x = resample(audio, sr, F0_RATE).astype(np.float64)
     if len(x) < MIN_S * F0_RATE or np.max(np.abs(x)) < 1e-4:
         return np.zeros(max(1, int(len(x) / F0_RATE / FRAME_S)))
-    f0, t = pyworld.harvest(x, F0_RATE, f0_floor=lo, f0_ceil=hi, frame_period=FRAME_S * 1000)
+    f0, t = pyworld.dio(x, F0_RATE, f0_floor=lo, f0_ceil=hi, frame_period=FRAME_S * 1000)
     f0 = pyworld.stonemask(x, f0, t, F0_RATE)
     level = rms_db(x, F0_RATE)
     n = min(len(f0), len(level))

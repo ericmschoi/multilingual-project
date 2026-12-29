@@ -1,0 +1,60 @@
+{
+ "source_seconds": 45.7,
+ "processing_seconds": {
+  "analyze": 26.6,
+  "en": 159.9,
+  "ja": 170.7,
+  "zh": 154.7,
+  "fr": 198.6
+ },
+ "languages": {
+  "en": {
+   "speaker_similarity": 0.471,
+   "ltas_distance_db": 2.932,
+   "f0_correlation": 0.361,
+   "loudness_correlation": 0.191,
+   "pause_match": 0.333,
+   "pitch_range_ratio": 0.928,
+   "loudness_diff_lu": 0.0,
+   "mos": 4.292,
+   "error_rate": 0.038,
+   "duration_ratio": 1.06
+  },
+  "ja": {
+   "speaker_similarity": 0.706,
+   "ltas_distance_db": 2.89,
+   "f0_correlation": 0.251,
+   "loudness_correlation": 0.041,
+   "pause_match": 0.278,
+   "pitch_range_ratio": 0.897,
+   "loudness_diff_lu": 0.0,
+   "mos": 3.761,
+   "error_rate": 0.038,
+   "duration_ratio": 1.18
+  },
+  "zh": {
+   "speaker_similarity": 0.676,
+   "ltas_distance_db": 3.391,
+   "f0_correlation": 0.252,
+   "loudness_correlation": 0.042,
+   "pause_match": 0.167,
+   "pitch_range_ratio": 0.844,
+   "loudness_diff_lu": 0.0,
+   "mos": 3.474,
+   "error_rate": 0.068,
+   "duration_ratio": 0.98
+  },
+  "fr": {
+   "speaker_similarity": 0.491,
+   "ltas_distance_db": 2.992,
+   "f0_correlation": 0.386,
+   "loudness_correlation": 0.289,
+   "pause_match": 0.75,
+   "pitch_range_ratio": 0.906,
+   "loudness_diff_lu": 0.0,
+   "mos": 3.327,
+   "error_rate": 0.051,
+   "duration_ratio": 1.074
+  }
+ }
+}

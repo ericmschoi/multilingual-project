@@ -1,0 +1,98 @@
+.top {
+  border-bottom: 1px solid var(--line);
+  background: var(--sheet);
+}
+
+.bar {
+  max-width: var(--page);
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+  display: flex;
+  align-items: center;
+  gap: var(--s2) var(--s5);
+}
+
+.home {
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.nav {
+  display: flex;
+  flex: 1;
+  gap: var(--s1);
+}
+
+.nav a {
+  display: grid;
+  place-items: center;
+  min-height: 3.25rem;
+  padding: 0 var(--s3);
+  color: var(--ink-soft);
+  text-decoration: none;
+  border-block: 3px solid transparent;
+  white-space: nowrap;
+}
+
+.nav a:hover {
+  color: var(--ink);
+}
+
+.nav a[aria-current="page"] {
+  color: var(--ink);
+  font-weight: 600;
+  border-bottom-color: var(--jade);
+}
+
+.main {
+  flex: 1;
+  width: 100%;
+  max-width: var(--page);
+  margin: 0 auto;
+  padding: var(--s6) var(--gutter) var(--s7);
+}
+
+.connection {
+  max-width: var(--page);
+  width: 100%;
+  margin: 0 auto;
+  padding: var(--s4) var(--gutter) 0;
+}
+
+.skip {
+  position: absolute;
+  left: var(--s2);
+  top: -5rem;
+  z-index: 10;
+  padding: var(--s3) var(--s4);
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.skip:focus {
+  top: var(--s2);
+}
+
+@media (max-width: 40rem) {
+  .bar {
+    gap: 0;
+  }
+
+  .home {
+    display: none;
+  }
+
+  .nav a {
+    padding: 0 var(--s3);
+  }
+
+  .nav a:first-child {
+    margin-left: calc(-1 * var(--s3));
+  }
+
+  .main {
+    padding-top: var(--s5);
+  }
+}

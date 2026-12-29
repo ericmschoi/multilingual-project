@@ -41,7 +41,9 @@ def main() -> None:
     parquet = ROOT / "zeroth" / "test.parquet"
     if not parquet.exists():
         parquet.parent.mkdir(parents=True, exist_ok=True)
-        urllib.request.urlretrieve(URL, parquet)
+        part = parquet.with_suffix(".part")  # an interrupted download must not look complete
+        urllib.request.urlretrieve(URL, part)
+        part.replace(parquet)
     speakers: dict[int, list[dict]] = {}
     for row in pq.read_table(parquet).to_pylist():
         speakers.setdefault(row["speaker_id"], []).append(row)
@@ -62,12 +64,14 @@ def main() -> None:
             ]
             out.with_suffix(".json").write_text(json.dumps(meta, ensure_ascii=False, indent=1))
         source = ROOT / f"spk{speaker}" / "source.wav"
+        video, part = source.with_suffix(".mp4"), source.with_suffix(".part.mp4")
         subprocess.run(
             ["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "color=c=0x20242c:s=1280x720:r=25"]
             + ["-i", str(source), "-shortest", "-c:v", "libx264", "-preset", "veryfast"]
-            + ["-pix_fmt", "yuv420p", "-c:a", "aac", str(source.with_suffix(".mp4"))],
+            + ["-pix_fmt", "yuv420p", "-c:a", "aac", str(part)],
             check=True,
         )
+        part.replace(video)
         print(speaker, "ready")
 
 

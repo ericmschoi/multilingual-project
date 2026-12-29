@@ -1,0 +1,23 @@
+# The default configuration with Qwen3-TTS instead of VoxCPM2 (docs/decisions/0002).
+asr:
+  use: dub.engines.speech:WhisperMLX
+  args: {model: mlx-community/whisper-large-v3-turbo}
+separation:
+  use: dub.engines.speech:Demucs
+  args: {model: htdemucs}
+vad:
+  use: dub.engines.speech:SileroVAD
+translation:
+  use: dub.engines.translate:LocalLLM
+  args: {model: mlx-community/gemma-4-12B-it-4bit}
+tts:
+  use: dub.engines.tts:Qwen3TTS
+  args: {model: mlx-community/Qwen3-TTS-12Hz-1.7B-Base-8bit}
+judge:
+  use: dub.engines.judge:Judge
+# Lowered similarity and naturalness in tests (docs/decisions/0003), so voice_conversion is off.
+vc:
+  use: dub.engines.vc:OpenVoiceVC
+settings:
+  candidates: 3
+  voice_conversion: false
