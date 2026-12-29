@@ -1,0 +1,16 @@
+"""One error type for every failure the API reports."""
+
+from __future__ import annotations
+
+from starlette.exceptions import HTTPException
+
+
+class ApiError(HTTPException):
+    def __init__(self, status: int, code: str, message: str):
+        super().__init__(status, message)
+        self.code = code
+        self.message = message
+
+
+def not_found(what: str) -> ApiError:
+    return ApiError(404, "not_found", f"This {what} does not exist.")
