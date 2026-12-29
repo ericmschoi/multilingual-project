@@ -36,6 +36,8 @@ The length estimate uses one speaking rate per language. The first guesses were 
 | Chinese | 4.6 characters/s | 0.82 | 5.6 |
 | French | 3.0 words/s | 0.74 | 4.0 |
 
-## Known gap
+## Known gaps
 
-The model rarely returns stressed words, so source emphasis is shown in the editor but is not reliably marked in the translation.
+- The language check knows only common words. English without any of them passes as French, and a few correct English lines ("Visit Rio de Janeiro.") are retried.
+- The currency check misses some forms, such as 一万块 for yuan.
+- The model rarely returns stressed words, so source emphasis is shown in the editor but is not reliably marked in the translation.
