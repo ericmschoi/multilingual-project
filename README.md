@@ -1,1 +1,30 @@
 # multilingual-project
+
+Your voice, in every language.
+
+This project dubs a Korean recording into English, Japanese, Mandarin Chinese and French while keeping the speaker's own voice: timbre, delivery, loudness, pauses and breaths. The goal is what you would have sounded like if you had always spoken that language.
+
+It is a local prototype. Each sentence is synthesized with its own source audio as the reference, so its delivery carries over.
+
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| `pipeline/` | Python package and the `dub` command |
+| `eval/` | Quality metrics, benchmark runner, regression baselines |
+| `api/` | FastAPI service, SQLite database, background job queue |
+| `web/` | Next.js interface |
+| `workers/` | GPU worker container (not used by the local prototype) |
+| `docs/` | Progress log, decisions, recording guide, reports |
+| `samples/` | Manifest for public test speech; audio is downloaded, not committed |
+
+## Scope
+
+- Only your own voice. A voice profile requires a recorded consent statement, and uploads that do not match the profile are refused.
+- Not a voice actor library, and not real-time interpretation.
+
+## Documentation
+
+- [Progress log](docs/PROGRESS.md)
+- [Decisions](docs/decisions/)
+- [Recording guide](docs/recording-guide.md)
